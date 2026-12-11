@@ -27,11 +27,42 @@ const splineMono = localFont({
   display: "swap",
 });
 
+const SITE_DESCRIPTION =
+  "Live schedule, cleaners, payments and alerts for cleaning companies that use Booking Koala.";
+
+const siteUrl = (
+  process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3060")
+).replace(/\/+$/, "");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "KoalaDash",
-  description:
-    "Painel ao vivo de agenda, limpezas, pagamentos e alertas integrado ao Booking Koala.",
+  description: SITE_DESCRIPTION,
+  applicationName: "KoalaDash",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "KoalaDash",
+    title: "KoalaDash",
+    description: SITE_DESCRIPTION,
+    url: "/",
+    locale: "en_US",
+    images: [
+      {
+        url: "/brand/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "KoalaDash",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "KoalaDash",
+    description: SITE_DESCRIPTION,
+    images: ["/brand/og-image.png"],
+  },
   appleWebApp: {
     capable: true,
     title: "KoalaDash",
