@@ -1,0 +1,1119 @@
+@import "tailwindcss";
+
+:root {
+  /* KoalaDash design tokens (from the approved mobile screens). */
+  --kd-navy-900: #0b2921;
+  --kd-navy-800: #103a2f;
+  --kd-navy-700: #1e5947;
+  --kd-cyan-500: #e8a33d;
+  --kd-cyan-400: #f2bd6b;
+  --kd-cyan-300: #f7d9a8;
+  --kd-teal-600: #1f6b50;
+  --kd-teal-500: #2e8b6a;
+  --kd-bg: #071f19;
+  --kd-low: #0c3027;
+  --kd-surface: #0b2921;
+  --kd-surface-muted: #103a2f;
+  --kd-surface-high: #17503f;
+  --kd-border: #1e5947;
+  --kd-outline: #2a7159;
+  --kd-ink: #f2faf5;
+  --kd-muted: #9fc0b1;
+  --kd-subtle: #b9d1c6;
+  --kd-primary: #e8a33d;
+  --kd-bright: #f2bd6b;
+  --kd-soft: #f7d9a8;
+  --kd-fill: #e8a33d;
+  --kd-fill-soft: #f7d9a8;
+  --kd-glass-highlight: rgba(255, 255, 255, 0.18);
+  --kd-danger-text: #ff8b8b;
+  --kd-success-text: #5be397;
+  --kd-warn-text: #ff9e57;
+  --kd-gold: #f3c35b;
+  --kd-error-bg: rgba(147, 0, 10, 0.3);
+
+  --kd-sched: #64748b;
+  --kd-warn: #e2701a;
+  --kd-otw: #c99700;
+  --kd-clean: #2e8b6a;
+  --kd-done: #1f9d5a;
+  --kd-late: #d93636;
+
+  color-scheme: dark;
+}
+
+/* Light theme: light content surfaces with the brand chrome kept dark. */
+:root[data-theme="light"] {
+  --kd-bg: #f2faf5;
+  --kd-low: #ffffff;
+  --kd-surface: #ffffff;
+  --kd-surface-muted: #e8f3ed;
+  --kd-surface-high: #d7ebe1;
+  --kd-border: #cfe4d9;
+  --kd-outline: #b3d1c2;
+  --kd-ink: #12251e;
+  --kd-muted: #526b60;
+  --kd-subtle: #6b8378;
+  --kd-primary: #a86a0e;
+  --kd-bright: #8a5608;
+  --kd-soft: #8a5608;
+  --kd-fill: #e8a33d;
+  --kd-fill-soft: #f7d9a8;
+  --kd-glass-highlight: rgba(255, 255, 255, 0.9);
+  --kd-danger-text: #b3261e;
+  --kd-success-text: #147a43;
+  --kd-warn-text: #a9540f;
+  --kd-gold: #8a5f00;
+  --kd-error-bg: rgba(217, 54, 54, 0.1);
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+[role="tab"],
+nav,
+header {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+button,
+nav,
+[role="tab"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
+  background: var(--kd-bg);
+  color: var(--kd-ink);
+  font-family: var(--font-instrument-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+.kd-display {
+  font-family: var(--font-wix-madefor), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.kd-scroll-region {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+/* Native iPhone touch press spring */
+.kd-tap {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 160ms ease;
+  will-change: transform;
+}
+
+.kd-tap:active {
+  transform: scale(0.965);
+}
+
+.kd-tap-sm {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease,
+    color 150ms ease;
+}
+
+.kd-tap-sm:active {
+  transform: scale(0.91);
+}
+
+@keyframes kd-screen-in {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes kd-screen-in-back {
+  from {
+    opacity: 0;
+    transform: translate3d(-22px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.kd-screen-enter {
+  animation: kd-screen-in 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.kd-screen-enter-back {
+  animation: kd-screen-in-back 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Soft pop when a booking confirmation changes state. */
+@keyframes kd-confirm-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.kd-confirm-pop {
+  animation: kd-confirm-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The chosen status button grows horizontally into a single full-width pill. */
+@keyframes kd-confirm-expand-left {
+  from {
+    clip-path: inset(0 72% 0 0 round 9999px);
+    opacity: 0.65;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 9999px);
+    opacity: 1;
+  }
+}
+
+@keyframes kd-confirm-expand-right {
+  from {
+    clip-path: inset(0 0 0 72% round 9999px);
+    opacity: 0.65;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 9999px);
+    opacity: 1;
+  }
+}
+
+.kd-confirm-expand-left {
+  animation: kd-confirm-expand-left 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kd-confirm-expand-right {
+  animation: kd-confirm-expand-right 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kd-confirm-label {
+  animation: kd-confirm-pop 300ms cubic-bezier(0.22, 1, 0.36, 1) 110ms backwards;
+}
+
+@keyframes kd-drawer-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kd-drawer-open {
+  animation: kd-drawer-reveal 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kd-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.kd-toast-enter {
+  animation: kd-toast-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* iOS Bottom Sheet & Modal Transitions */
+@keyframes kd-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes kd-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes kd-sheet-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kd-sheet-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+.kd-sheet-backdrop-in {
+  animation: kd-backdrop-in 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.kd-sheet-backdrop-out {
+  animation: kd-backdrop-out 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.kd-sheet-in {
+  animation: kd-sheet-up 340ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.kd-sheet-out {
+  animation: kd-sheet-down 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+/* 3-Second Stylish KoalaDash Launch Screen */
+@keyframes kd-splash-icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translate3d(0, 12px, 0);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05) translate3d(0, -2px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kd-splash-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes kd-splash-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kd-splash-halo {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes kd-splash-shimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes kd-splash-progress {
+  0% {
+    transform: scaleX(0.06);
+  }
+  45% {
+    transform: scaleX(0.58);
+  }
+  82% {
+    transform: scaleX(0.9);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.kd-splash-icon-enter {
+  animation:
+    kd-splash-icon-pop 650ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    kd-splash-float 2.6s ease-in-out 650ms infinite;
+}
+
+.kd-splash-ring {
+  animation: kd-splash-ring-spin 6s linear infinite;
+}
+
+.kd-splash-halo {
+  animation: kd-splash-halo 2.4s ease-in-out infinite;
+}
+
+.kd-splash-shimmer {
+  animation: kd-splash-shimmer 1.8s cubic-bezier(0.22, 1, 0.36, 1) 250ms infinite;
+}
+
+.kd-splash-progress-bar {
+  transform-origin: left center;
+  animation: kd-splash-progress 2.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes kd-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(232, 163, 61, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(232, 163, 61, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(232, 163, 61, 0);
+  }
+}
+
+.kd-live-dot {
+  animation: kd-pulse 2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kd-live-dot,
+  .kd-screen-enter,
+  .kd-drawer-open,
+  .kd-toast-enter,
+  .kd-sheet-backdrop-in,
+  .kd-sheet-backdrop-out,
+  .kd-sheet-in,
+  .kd-sheet-out,
+  .kd-splash-icon-enter,
+  .kd-splash-ring,
+  .kd-splash-halo,
+  .kd-splash-shimmer,
+  .kd-splash-progress-bar {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.kd-shell-gutter {
+  padding-inline: 1rem;
+}
+
+.kd-header-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kd-header-title,
+.kd-tab-label {
+  white-space: nowrap;
+}
+
+.kd-header-live {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.kd-day-strip {
+  scroll-padding-inline: 0.75rem;
+  scroll-snap-type: x proximity;
+}
+
+.kd-day-item {
+  scroll-snap-align: start;
+}
+
+.kd-tab-label {
+  line-height: 1.15;
+}
+
+@media (max-width: 419px) {
+  .kd-shell-gutter {
+    padding-inline: 0.75rem;
+  }
+
+  .kd-header-row {
+    gap: 0.5rem;
+  }
+
+  .kd-header-brand {
+    gap: 0.5rem;
+  }
+
+  .kd-brand-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .kd-header-title {
+    font-size: 1.125rem;
+  }
+
+  .kd-header-live {
+    font-size: 0.625rem;
+  }
+
+  .kd-header-actions {
+    gap: 0.25rem;
+  }
+
+  .kd-tab-button {
+    padding-inline: 2px;
+  }
+
+  .kd-tab-label {
+    font-size: 10px;
+  }
+
+  /* Six destinations need a little more room on very narrow phones. */
+  [data-tabs="6"] {
+    padding: 4px;
+  }
+
+  [data-tabs="6"] .kd-tab-button {
+    padding-inline: 0;
+    gap: 2px;
+  }
+
+  [data-tabs="6"] .kd-tab-label {
+    font-size: 9px;
+    letter-spacing: -0.1px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 430px) {
+  .kd-app-shell {
+    padding-inline: max(12px, env(safe-area-inset-left, 0px))
+      max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  .kd-app-header {
+    padding-top: max(4px, env(safe-area-inset-top, 0px));
+    padding-bottom: 6px;
+  }
+
+  .kd-day-strip {
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .kd-day-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 6px;
+    min-width: 82px;
+    min-height: 42px;
+    padding: 4px 8px;
+  }
+
+  .kd-day-label {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+
+  .kd-day-count {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+    font-size: 16px;
+  }
+
+  .kd-day-caption {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* KoalaDash mobile surfaces: the approved screens as reusable pieces */
+/* ------------------------------------------------------------------ */
+
+.kd-app-bg {
+  background: linear-gradient(180deg, #071f19 0%, #0b2921 58%, #103a2f 100%);
+}
+
+.kd-atmosphere {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 390px;
+  height: 288px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(232, 163, 61, 0.15) 0%,
+    rgba(18, 61, 47, 0.1) 55%,
+    transparent 100%
+  );
+  filter: blur(28px);
+}
+
+.kd-glass-header {
+  background: rgba(7, 31, 25, 0.65);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(30, 89, 71, 0.5);
+}
+
+.kd-glass-hero {
+  border-radius: 28px;
+  background: linear-gradient(
+    135deg,
+    rgba(23, 80, 63, 0.8) 0%,
+    rgba(16, 58, 47, 0.7) 55%,
+    rgba(18, 61, 47, 0.4) 100%
+  );
+  border: 1px solid rgba(232, 163, 61, 0.3);
+  box-shadow:
+    0 16px 38px rgba(0, 14, 8, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.kd-glass-card {
+  border-radius: 28px;
+  background: linear-gradient(
+    135deg,
+    rgba(23, 80, 63, 0.75) 0%,
+    rgba(16, 58, 47, 0.65) 55%,
+    rgba(12, 48, 39, 0.8) 100%
+  );
+  border: 1px solid rgba(42, 113, 89, 0.45);
+  box-shadow:
+    0 12px 30px rgba(0, 14, 8, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.kd-card {
+  border-radius: 20px;
+  background: rgba(16, 58, 47, 0.7);
+  border: 1px solid rgba(42, 113, 89, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.kd-card-flat {
+  border-radius: 16px;
+  background: rgba(7, 31, 25, 0.45);
+  border: 1px solid rgba(30, 89, 71, 0.6);
+}
+
+.kd-display {
+  font-family: var(--font-wix-madefor), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.4px;
+  font-weight: 700;
+}
+
+.kd-headline {
+  font-family: var(--font-wix-madefor), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.15px;
+  font-weight: 600;
+}
+
+.kd-title {
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: -0.1px;
+  font-weight: 600;
+}
+
+.kd-label {
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+}
+
+.kd-label-lg {
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 0.1px;
+  font-weight: 600;
+}
+
+.kd-body-sm {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.kd-mono {
+  font-family: var(--font-spline-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.kd-seg {
+  display: grid;
+  padding: 4px;
+  border-radius: 9999px;
+  background: rgba(7, 31, 25, 0.7);
+  border: 1px solid rgba(42, 113, 89, 0.4);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.kd-seg-btn {
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+  color: #9fc0b1;
+  white-space: nowrap;
+  transition:
+    background-color 170ms ease,
+    color 170ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kd-seg-btn:active {
+  transform: scale(0.96);
+}
+
+.kd-seg-btn[aria-pressed="true"] {
+  background: linear-gradient(90deg, #f7d9a8 0%, #e8a33d 100%);
+  color: #071f19;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.kd-chip {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+  color: #9fc0b1;
+  background: rgba(23, 80, 63, 0.6);
+  border: 1px solid rgba(42, 113, 89, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition:
+    background-color 170ms ease,
+    color 170ms ease,
+    border-color 170ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kd-chip:active {
+  transform: scale(0.96);
+}
+
+.kd-chip[aria-pressed="true"] {
+  background: linear-gradient(90deg, #f7d9a8 0%, #e8a33d 100%);
+  border-color: transparent;
+  color: #071f19;
+}
+
+.kd-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+
+.kd-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.kd-input {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 16px;
+  background: rgba(7, 31, 25, 0.7);
+  border: 1px solid rgba(42, 113, 89, 0.5);
+  color: #f2faf5;
+  padding: 0 16px;
+  /* 16px keeps iOS from zooming the page when a field is focused. */
+  font-size: 16px;
+  line-height: 22px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.kd-input::placeholder {
+  color: rgba(159, 192, 177, 0.7);
+}
+
+.kd-input:focus {
+  outline: none;
+  border-color: #e8a33d;
+  box-shadow: 0 0 0 3px rgba(232, 163, 61, 0.18);
+}
+
+.kd-icon-btn {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(23, 80, 63, 0.65);
+  border: 1px solid rgba(42, 113, 89, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #f2faf5;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.kd-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.kd-btn-primary {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(90deg, #f7d9a8 0%, #f2bd6b 50%, #e8a33d 100%);
+  color: #071f19;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  border: 1px solid rgba(247, 217, 168, 0.5);
+  box-shadow: 0 8px 20px rgba(232, 163, 61, 0.25);
+}
+
+.kd-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.kd-btn-soft {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(232, 163, 61, 0.15);
+  color: #f7d9a8;
+  border: 1px solid rgba(232, 163, 61, 0.4);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kd-btn-soft:active {
+  transform: scale(0.97);
+}
+
+.kd-back-pill {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(23, 80, 63, 0.7);
+  border: 1px solid rgba(42, 113, 89, 0.45);
+  color: #f2bd6b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kd-kpi-tile {
+  border-radius: 14px;
+  background: rgba(7, 31, 25, 0.45);
+  padding: 8px 12px;
+  min-width: 0;
+}
+
+.kd-row {
+  padding: 16px;
+}
+
+.kd-divide > * + * {
+  border-top: 1px solid rgba(30, 89, 71, 0.6);
+}
+
+.kd-press {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 170ms ease,
+    border-color 170ms ease,
+    opacity 160ms ease;
+}
+
+.kd-press:active {
+  transform: scale(0.975);
+}
+
+.kd-main-scroll {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+
+.kd-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.kd-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Font Awesome: base defaults inside the base layer so Tailwind size
+   utilities (w-4, h-5, …) always win. */
+@layer base {
+  :where(.svg-inline--fa) {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: visible;
+    vertical-align: -0.125em;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Light theme overrides for the shared surfaces                       */
+/* ------------------------------------------------------------------ */
+
+:root[data-theme="light"] .kd-app-bg {
+  background: linear-gradient(180deg, #f2faf5 0%, #edf7f0 58%, #e5f2ea 100%);
+}
+
+:root[data-theme="light"] .kd-atmosphere {
+  background: linear-gradient(
+    180deg,
+    rgba(232, 163, 61, 0.12) 0%,
+    rgba(247, 217, 168, 0.08) 55%,
+    transparent 100%
+  );
+  opacity: 0.8;
+}
+
+:root[data-theme="light"] .kd-glass-hero {
+  background: linear-gradient(135deg, #ffffff 0%, #f2faf5 55%, #e1f3e9 100%);
+  border-color: rgba(232, 163, 61, 0.35);
+  box-shadow:
+    0 16px 38px rgba(18, 37, 28, 0.1),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme="light"] .kd-glass-card {
+  background: linear-gradient(135deg, #ffffff 0%, #fbfefc 55%, #eff8f2 100%);
+  border-color: #d8e8df;
+  box-shadow:
+    0 12px 30px rgba(18, 37, 28, 0.08),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme="light"] .kd-card {
+  background: #ffffff;
+  border-color: #d8e8df;
+  box-shadow:
+    0 4px 14px rgba(18, 37, 28, 0.06),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme="light"] .kd-card-flat {
+  background: #f1f8f3;
+  border-color: #dcebe2;
+}
+
+:root[data-theme="light"] .kd-kpi-tile {
+  background: rgba(232, 243, 237, 0.8);
+}
+
+:root[data-theme="light"] .kd-input {
+  background: #ffffff;
+  border-color: #cfe4d9;
+  color: #12251e;
+}
+
+:root[data-theme="light"] .kd-input::placeholder {
+  color: #8aa0aa;
+}
+
+:root[data-theme="light"] .kd-seg {
+  background: rgba(232, 243, 237, 0.9);
+  border-color: #d8e8df;
+}
+
+:root[data-theme="light"] .kd-seg-btn {
+  color: #526b60;
+}
+
+:root[data-theme="light"] .kd-chip {
+  background: #ffffff;
+  border-color: #d8e8df;
+  color: #526b60;
+}
+
+:root[data-theme="light"] .kd-chip[aria-pressed="true"],
+:root[data-theme="light"] .kd-seg-btn[aria-pressed="true"] {
+  background: linear-gradient(90deg, #f7d9a8 0%, #e8a33d 100%);
+  border-color: transparent;
+  color: #071f19;
+}
+
+:root[data-theme="light"] .kd-btn-soft {
+  background: rgba(232, 163, 61, 0.14);
+  color: #1f6b50;
+  border-color: rgba(232, 163, 61, 0.4);
+}
+
+:root[data-theme="light"] .kd-back-pill {
+  background: #ffffff;
+  border-color: #d8e8df;
+  color: #1f6b50;
+}
+
+:root[data-theme="light"] .kd-divide > * + * {
+  border-top-color: #dcebe2;
+}
+
+:root[data-theme="light"] .kd-subpage-header {
+  background: rgba(243, 250, 246, 0.88);
+  border-bottom-color: #d8e8df;
+}
+
+/* The login is a brand screen and stays dark in both themes: its logo is
+   light on purpose. Restore the dark tokens inside it. */
+:root[data-theme="light"] .kd-login-screen {
+  --kd-bg: #071f19;
+  --kd-surface: #0b2921;
+  --kd-surface-muted: #103a2f;
+  --kd-surface-high: #17503f;
+  --kd-border: #1e5947;
+  --kd-outline: #2a7159;
+  --kd-ink: #f2faf5;
+  --kd-muted: #9fc0b1;
+  --kd-subtle: #b9d1c6;
+  --kd-primary: #e8a33d;
+  --kd-bright: #f2bd6b;
+  --kd-soft: #f7d9a8;
+}
+
+:root[data-theme="light"] .kd-login-screen .kd-glass-card {
+  background: linear-gradient(
+    135deg,
+    rgba(23, 80, 63, 0.75) 0%,
+    rgba(16, 58, 47, 0.65) 55%,
+    rgba(12, 48, 39, 0.8) 100%
+  );
+  border-color: rgba(42, 113, 89, 0.45);
+  box-shadow:
+    0 20px 48px rgba(0, 14, 8, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="light"] .kd-login-screen .kd-input {
+  background: rgba(7, 31, 25, 0.7);
+  border-color: rgba(42, 113, 89, 0.5);
+  color: #f2faf5;
+}
+
+:root[data-theme="light"] .kd-login-screen .kd-input::placeholder {
+  color: rgba(159, 192, 177, 0.7);
+}

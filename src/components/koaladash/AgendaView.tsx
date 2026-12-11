@@ -1,0 +1,768 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  ChevronDown,
+  CircleCheck,
+  CircleXmark,
+  Clock,
+  ExternalLink,
+  EyeOff,
+  MapPin,
+  Phone,
+  RotateCcw,
+  Search,
+  Sparkles,
+  StatusGlyph,
+} from "./fa-icons";
+import { parseUsdAmount } from "@/lib/koaladash/insights-engine";
+import {
+  STATUS_META,
+  computeCleaningStatus,
+  getGoneReason,
+  isBookingVisible,
+  matchPayment,
+} from "@/lib/koaladash/schedule-engine";
+import {
+  etParts,
+  formatDuration,
+  formatTime,
+  parseDayKey,
+  relativeWhen,
+  shortDate,
+  weekdayShort,
+} from "@/lib/koaladash/time";
+import type {
+  AlertItem,
+  BookingConfirmation,
+  CleaningStatus,
+  ManualPaymentEntry,
+  PaymentMethodOption,
+  ScheduledBooking,
+  StatusEvent,
+} from "@/lib/koaladash/types";
+import { BOOKING_KOALA_ADMIN_URL } from "@/lib/brand";
+import { useI18n } from "@/lib/i18n";
+import {
+  EmptyCard,
+  GlassHero,
+  HeroStat,
+  ScreenTitle,
+  SolidChip,
+} from "./MobileUI";
+
+interface AgendaViewProps {
+  role?: "admin" | "team";
+  selectedDay: string;
+  bookingsByKey: Record<string, ScheduledBooking>;
+  events: StatusEvent[];
+  alerts: AlertItem[];
+  teams: Record<string, string>;
+  paidManual: Record<string, ManualPaymentEntry>;
+  hiddenBookings: Record<string, 1 | -1>;
+  confirmations: Record<string, BookingConfirmation>;
+  gmailConnected: boolean;
+  nowMs: number;
+  onSaveManualPay: (key: string, entry: ManualPaymentEntry | null) => Promise<void>;
+  onToggleHide: (key: string, hide: boolean) => Promise<void>;
+  onSetConfirmation: (
+    key: string,
+    status: "pending" | "confirmed" | "cancelled",
+  ) => Promise<void>;
+}
+
+const CONFIRMATION_OPTIONS = [
+  {
+    id: "confirmed",
+    label: "Confirmar serviço",
+    activeLabel: "Serviço confirmado",
+    Icon: CircleCheck,
+    active: "border-[#1f9d5a] bg-[#1f9d5a] text-white",
+  },
+  {
+    id: "cancelled",
+    label: "Cancelar",
+    activeLabel: "Serviço cancelado",
+    Icon: CircleXmark,
+    active: "border-[#d93636] bg-[#d93636] text-white",
+  },
+] as const;
+
+const PAYMENT_METHODS: PaymentMethodOption[] = [
+  "Zelle",
+  "Venmo",
+  "Square",
+  "Dinheiro",
+  "Cheque",
+  "Cartão",
+];
+
+const MONTHS_SHORT = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
+
+/** "8:00am" -> "08:00 AM", matching the approved screens. */
+function clockLabel(min: number | null | undefined): string {
+  const raw = formatTime(min);
+  const m = /^(\d{1,2}):(\d{2})(am|pm)$/.exec(raw);
+  if (!m) return raw;
+  return `${m[1].padStart(2, "0")}:${m[2]} ${m[3].toUpperCase()}`;
+}
+
+export function AgendaView({
+  role = "admin",
+  selectedDay,
+  bookingsByKey,
+  events,
+  alerts,
+  teams,
+  paidManual,
+  hiddenBookings,
+  confirmations,
+  gmailConnected,
+  nowMs,
+  onSaveManualPay,
+  onToggleHide,
+  onSetConfirmation,
+}: AgendaViewProps) {
+  const { t } = useI18n();
+  const isAdmin = role === "admin";
+  const [filterStatus, setFilterStatus] = useState<"all" | CleaningStatus>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [payDrafts, setPayDrafts] = useState<
+    Record<string, { amount: string; method: string }>
+  >({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [editKey, setEditKey] = useState<string | null>(null);
+
+  const today = etParts(nowMs);
+  const isToday = selectedDay === today.key;
+  const dayParts = parseDayKey(selectedDay);
+  const dayTitle = `${isToday ? t("Hoje") : t(weekdayShort(dayParts)).replace(/^./, (c) => c.toUpperCase())} · ${String(dayParts.d).padStart(2, "0")} ${t(MONTHS_SHORT[dayParts.m - 1])}`;
+
+  const { visibleRows, goneRows, statusCounts } = useMemo(() => {
+    const dayItems = Object.values(bookingsByKey).filter(
+      (b) => b.day === selectedDay,
+    );
+    const vis = dayItems
+      .filter((b) => isBookingVisible(b, hiddenBookings, nowMs))
+      .sort(
+        (a, b) =>
+          (a.st ?? 9999) - (b.st ?? 9999) ||
+          String(a.cu).localeCompare(String(b.cu)),
+      )
+      .map((o) => ({
+        o,
+        s: computeCleaningStatus(o, events, today, nowMs),
+      }));
+
+    const gone = dayItems
+      .filter((b) => !isBookingVisible(b, hiddenBookings, nowMs))
+      .sort((a, b) => (a.st ?? 9999) - (b.st ?? 9999));
+
+    const counts: Record<CleaningStatus, number> = {
+      sched: 0,
+      warn: 0,
+      otw: 0,
+      clean: 0,
+      done: 0,
+      late: 0,
+      nodata: 0,
+    };
+    for (const row of vis) {
+      counts[row.s.st]++;
+    }
+
+    return { visibleRows: vis, goneRows: gone, statusCounts: counts };
+  }, [bookingsByKey, events, hiddenBookings, nowMs, selectedDay, today]);
+
+  const expectedRevenue = useMemo(
+    () => visibleRows.reduce((sum, { o }) => sum + parseUsdAmount(o.to), 0),
+    [visibleRows],
+  );
+
+  const activeCount = useMemo(
+    () => visibleRows.filter(({ s }) => s.st !== "done").length,
+    [visibleRows],
+  );
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return visibleRows.filter(({ o, s }) => {
+      if (filterStatus !== "all" && s.st !== filterStatus) return false;
+      if (!q) return true;
+      const haystack = [
+        o.cu,
+        ...(o.pr || []),
+        ...s.ps.map((p) => p.w),
+        ...s.ps.map((p) => teams[p.w] || ""),
+        o.id,
+        o.ad || "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [visibleRows, filterStatus, searchQuery, teams]);
+
+  const chips: Array<{
+    key: "all" | CleaningStatus;
+    label: string;
+    count: number;
+  }> = [
+    { key: "all", label: t("Todas"), count: visibleRows.length },
+    { key: "clean", label: t("Limpando"), count: statusCounts.clean },
+    { key: "otw", label: t("A caminho"), count: statusCounts.otw },
+    { key: "warn", label: t("Sem OTW"), count: statusCounts.warn },
+    { key: "late", label: t("Atrasadas"), count: statusCounts.late },
+    { key: "done", label: t("Finalizadas"), count: statusCounts.done },
+    { key: "sched", label: t("Agendadas"), count: statusCounts.sched },
+  ];
+
+  const fmtTs = (ts?: number) => (ts ? formatTime(etParts(ts).min) : "–");
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ScreenTitle title={t("Agenda")} meta={dayTitle} />
+
+      {/* Glanceable hero summary */}
+      <GlassHero>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="kd-label uppercase tracking-wider text-[var(--kd-soft)]">
+              {t("Receita prevista")} {isToday ? t("hoje") : t("no dia")}
+            </p>
+            <p className="kd-display tabular-nums mt-1 text-[var(--kd-ink)]">
+              {expectedRevenue.toLocaleString("en-US", {
+                style: "currency",
+                currency: "USD",
+              })}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--kd-fill)]/20 border border-[var(--kd-primary)]/40 text-[var(--kd-bright)] kd-label tabular-nums">
+            {t("{n} ativas", { n: activeCount })}
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--kd-border)]/60">
+          <HeroStat label={t("Limpando")} value={statusCounts.clean} tone="primary" />
+          <HeroStat label={t("A caminho")} value={statusCounts.otw} />
+          <HeroStat label={t("Agendadas")} value={statusCounts.sched} />
+        </div>
+      </GlassHero>
+
+      {/* Search pill */}
+      <label className="w-full block">
+        <span className="sr-only">{t("Buscar na agenda")}</span>
+        <div className="relative flex items-center">
+          <Search
+            className="w-[18px] h-[18px] text-[var(--kd-soft)] absolute left-3.5 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("Buscar cliente, cleaner ou #booking")}
+            className="kd-input rounded-full min-h-[44px] pl-10 pr-4 text-base"
+          />
+        </div>
+      </label>
+
+      {/* Status filters */}
+      <div className="kd-chip-row" role="group" aria-label={t("Filtrar por status")}>
+        {chips
+          .filter((c) => c.key === "all" || c.count > 0 || filterStatus === c.key)
+          .map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              aria-pressed={filterStatus === chip.key}
+              onClick={() =>
+                setFilterStatus(
+                  filterStatus === chip.key && chip.key !== "all"
+                    ? "all"
+                    : chip.key,
+                )
+              }
+              className="kd-chip"
+            >
+              {chip.label} ({chip.count})
+            </button>
+          ))}
+      </div>
+
+      {/* Cleaning cards */}
+      <div key={selectedDay} className="kd-screen-enter flex flex-col gap-3">
+        {!visibleRows.length ? (
+          <EmptyCard>
+            {gmailConnected
+              ? t("Nenhuma limpeza confirmada para este dia.")
+              : isAdmin
+                ? t("Conecte o Gmail para carregar as limpezas ao vivo.")
+                : t("Nenhuma limpeza carregada no momento. Aguarde a sincronização do administrador.")}
+          </EmptyCard>
+        ) : !filteredRows.length ? (
+          <EmptyCard>{t("Nenhuma limpeza corresponde ao filtro ou busca.")}</EmptyCard>
+        ) : (
+          filteredRows.map(({ o, s }) => {
+            const meta = STATUS_META[s.st];
+            const isExpanded = expandedKey === o.k;
+            const names = s.ps.length > 0 ? s.ps.map((p) => p.w) : o.pr || [];
+            const whoText =
+              names.length > 0
+                ? names.map((n) => (teams[n] ? `${n} · ${teams[n]}` : n)).join(", ")
+                : o.unas
+                  ? t("Sem profissional")
+                  : "—";
+
+            const subText =
+              s.st === "late" && o.st != null
+                ? `+${today.min - o.st} min`
+                : s.st === "clean" || s.st === "done"
+                  ? t("{duration} na casa", { duration: formatDuration(s.work) })
+                  : s.st === "warn" && s.noOtw
+                    ? t("aviso às {time}", { time: fmtTs(s.noOtw) })
+                    : "";
+
+            const pay = matchPayment(o, alerts, paidManual);
+            const paySummary = pay
+              ? pay.p.map((p) => t("{amount} por {method}", { amount: p.amt, method: t(p.d) })).join(" + ") +
+                (pay.ok ? "" : t(" · pago por {name}, confira", { name: pay.p[0].cu }))
+              : "";
+
+            const manualEntry = paidManual[o.k];
+            const draft = payDrafts[o.k] ?? {
+              amount: manualEntry?.a || "",
+              method: manualEntry?.v || "Zelle",
+            };
+
+            return (
+              <article key={o.k} className="kd-glass-card overflow-hidden">
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedKey(isExpanded ? null : o.k)}
+                  className="w-full text-left p-4 pb-3 kd-press"
+                >
+                  <header className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex flex-col gap-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="kd-mono text-[var(--kd-soft)] tabular-nums">
+                          {clockLabel(o.st)}
+                        </span>
+                        <SolidChip hex={meta.hex}>
+                          <StatusGlyph status={s.st} className="w-3 h-3" />
+                          {t(meta.label)}
+                        </SolidChip>
+                        {subText ? (
+                          <span className="text-[10px] text-[var(--kd-muted)] tabular-nums">
+                            {subText}
+                          </span>
+                        ) : null}
+                      </div>
+                      <h2 className="kd-title text-[var(--kd-ink)] break-words">
+                        {o.cu || `Booking #${o.id}`}
+                      </h2>
+                    </div>
+                    {o.to ? (
+                      <span className="kd-headline text-[var(--kd-bright)] tabular-nums whitespace-nowrap">
+                        {o.to}
+                      </span>
+                    ) : null}
+                  </header>
+
+                  <div className="flex flex-col gap-1 mt-2.5">
+                    {o.ad ? (
+                      <p className="kd-body-sm text-[var(--kd-muted)] break-words">
+                        {o.ad}
+                      </p>
+                    ) : null}
+                    <p className="kd-body-sm text-[var(--kd-ink)] break-words">
+                      {whoText}
+                      {o.sv ? ` · ${o.sv}` : ""}
+                      {o.fq ? ` · ${o.fq}` : ""}
+                    </p>
+                    {o.rec || o.src === "projected" || o.src === "post" ? (
+                      <span className="inline-flex w-fit items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--kd-fill)]/15 text-[var(--kd-bright)] text-[11px] font-semibold">
+                        <Sparkles className="w-3 h-3 flex-none" aria-hidden="true" />
+                        {o.src === "post"
+                          ? t("adiada")
+                          : o.src === "projected"
+                            ? o.fq || t("recorrente")
+                            : t("recorrente fixa")}
+                      </span>
+                    ) : null}
+                  </div>
+                </button>
+
+                <footer className="px-4 pb-4 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--kd-border)]/60">
+                    <span className="kd-label text-[var(--kd-muted)] truncate">
+                      {o.id ? `#${o.id}` : t("Recorrente")}
+                      {o.pm ? ` · ${o.pm}` : ""}
+                    </span>
+                    {pay ? (
+                      <span className="kd-label text-[var(--kd-success-text)] whitespace-nowrap">
+                        {t("Pago")}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {(() => {
+                    const current = confirmations[o.k]?.status ?? null;
+                    const editing = editKey === o.k;
+
+                    if (current && !editing) {
+                      const opt =
+                        CONFIRMATION_OPTIONS.find((op) => op.id === current) ??
+                        CONFIRMATION_OPTIONS[0];
+                      return (
+                        <button
+                          type="button"
+                          aria-pressed="true"
+                          aria-label={t("{label}. Toque para alterar.", { label: t(opt.activeLabel) })}
+                          onClick={() => setEditKey(o.k)}
+                          className={`w-full min-h-[44px] rounded-full border kd-label inline-flex items-center justify-center ${
+                            opt.active
+                          } ${
+                            opt.id === "confirmed"
+                              ? "kd-confirm-expand-left"
+                              : "kd-confirm-expand-right"
+                          }`}
+                        >
+                          <span className="kd-confirm-label inline-flex items-center gap-1.5">
+                            <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                            {t(opt.activeLabel)}
+                          </span>
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <div
+                        role="group"
+                        aria-label={t("Confirmação da reserva")}
+                        className="grid grid-cols-2 gap-2 kd-drawer-open"
+                      >
+                        {CONFIRMATION_OPTIONS.map((opt) => {
+                          const active = current === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setEditKey(null);
+                                void onSetConfirmation(o.k, opt.id);
+                              }}
+                              className={`min-h-[40px] rounded-full border kd-label kd-press inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+                                active
+                                  ? opt.active
+                                  : "border-[var(--kd-primary)]/35 bg-[var(--kd-fill)]/10 text-[var(--kd-soft)]"
+                              }`}
+                            >
+                              <opt.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                              {t(opt.label)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </footer>
+
+                {/* Expanded detail drawer */}
+                {isExpanded ? (
+                  <div className="kd-drawer-open bg-[var(--kd-low)] border-t border-[var(--kd-border)] p-4 space-y-3.5 text-[13.5px]">
+                    <div className="grid grid-cols-1 gap-3">
+                      <div>
+                        <h3 className="kd-label uppercase tracking-wider text-[var(--kd-muted)] mb-1">
+                          {t("Limpeza")}
+                        </h3>
+                        <p className="font-semibold tabular-nums">
+                          {clockLabel(o.st)}
+                          {o.en ? ` – ${clockLabel(o.en)}` : ""}
+                          {o.id ? ` · #${o.id}` : ""}
+                        </p>
+                        {o.sv || o.fq ? (
+                          <p className="text-[var(--kd-muted)]">
+                            {[o.sv, o.fq].filter(Boolean).join(" · ")}
+                          </p>
+                        ) : null}
+                        {o.to || o.pm ? (
+                          <p className="font-medium mt-0.5">
+                            {[o.to, o.pm].filter(Boolean).join(" · ")}
+                          </p>
+                        ) : null}
+                        {s.noOtw ? (
+                          <p className="text-[var(--kd-danger-text)] font-medium mt-1">
+                            {t("Booking Koala avisou às {time}: ninguém marcou On the way.", { time: fmtTs(s.noOtw) })}
+                          </p>
+                        ) : null}
+                        {s.noIn ? (
+                          <p className="text-[var(--kd-danger-text)] font-medium mt-0.5">
+                            {t("Booking Koala avisou às {time}: ninguém fez clock in.", { time: fmtTs(s.noIn) })}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div>
+                        <h3 className="kd-label uppercase tracking-wider text-[var(--kd-muted)] mb-1">
+                          Cleaners
+                        </h3>
+                        {s.ps.length > 0 ? (
+                          <div className="space-y-1">
+                            {s.ps.map((p, idx) => (
+                              <p key={`${p.w}-${idx}`} className="tabular-nums">
+                                <b>{p.w}</b>
+                                {teams[p.w] ? ` · ${teams[p.w]}` : ""}: On the way{" "}
+                                {fmtTs(p.otw)} · {t("chegou")} {fmtTs(p.in)} · {t("saiu")} {fmtTs(p.out)} ·{" "}
+                                {p.in
+                                  ? formatDuration(((p.out || nowMs) - p.in) / 60_000) +
+                                    (p.out ? "" : ` ${t("até agora")}`)
+                                  : "–"}
+                              </p>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[var(--kd-muted)]">
+                            {t("Ninguém marcou On the way ou clock in ainda.")}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <h3 className="kd-label uppercase tracking-wider text-[var(--kd-muted)]">
+                          {t("Cliente & Pagamento")}
+                        </h3>
+                        {pay ? (
+                          <p className="text-[var(--kd-success-text)] font-semibold">
+                            {t("Pagou")}{" "}
+                            {pay.p
+                              .map(
+                                (p) =>
+                                  `${p.amt} por ${p.d}${
+                                    p.man
+                                      ? t(" (marcado)")
+                                      : ` · ${p.cu}, ${relativeWhen(p.t, nowMs, { today: t("hoje"), yesterday: t("ontem") })}`
+                                  }`,
+                              )
+                              .join(", ")}
+                            {pay.ok ? "" : t(" · nome parecido, confira")}
+                          </p>
+                        ) : (
+                          <p className="text-[var(--kd-warn-text)] font-medium">
+                            {t("Sem pagamento registrado")}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder={t("Valor $")}
+                            value={draft.amount}
+                            onChange={(e) =>
+                              setPayDrafts((prev) => ({
+                                ...prev,
+                                [o.k]: { ...draft, amount: e.target.value },
+                              }))
+                            }
+                            className="kd-input w-28 min-h-[44px] px-3 text-base tabular-nums"
+                          />
+                          <select
+                            value={draft.method}
+                            onChange={(e) =>
+                              setPayDrafts((prev) => ({
+                                ...prev,
+                                [o.k]: { ...draft, method: e.target.value },
+                              }))
+                            }
+                            className="kd-input min-h-[44px] px-2.5 text-base w-auto"
+                          >
+                            {PAYMENT_METHODS.map((m) => (
+                              <option key={m} value={m}>
+                                {t(m)}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={busyKey === o.k}
+                            onClick={async () => {
+                              const cleaned = draft.amount.replace(/[^0-9.]/g, "");
+                              const numeric = Number(cleaned);
+                              if (!cleaned || !Number.isFinite(numeric) || numeric <= 0) return;
+                              setBusyKey(o.k);
+                              try {
+                                await onSaveManualPay(o.k, {
+                                  a: numeric.toFixed(2),
+                                  v: draft.method,
+                                  t: Date.now(),
+                                });
+                              } finally {
+                                setBusyKey(null);
+                              }
+                            }}
+                            className="kd-btn-primary min-h-[44px] px-3.5 text-sm disabled:opacity-50"
+                          >
+                            {t("Marcar pago")}
+                          </button>
+                          {manualEntry ? (
+                            <button
+                              type="button"
+                              disabled={busyKey === o.k}
+                              onClick={async () => {
+                                setBusyKey(o.k);
+                                try {
+                                  await onSaveManualPay(o.k, null);
+                                } finally {
+                                  setBusyKey(null);
+                                }
+                              }}
+                              className="min-h-[44px] px-3 rounded-full border border-[var(--kd-border)] bg-[var(--kd-surface)] text-sm font-medium"
+                            >
+                              {t("Desfazer")}
+                            </button>
+                          ) : null}
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 pt-2">
+                          {o.ph ? (
+                            <a
+                              href={`tel:${o.ph.replace(/[^+\d]/g, "")}`}
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-[var(--kd-border)] bg-[var(--kd-surface)] text-sm font-medium"
+                            >
+                              <Phone className="w-4 h-4 text-[var(--kd-bright)]" aria-hidden="true" />
+                              {o.ph}
+                            </a>
+                          ) : null}
+                          {o.ad ? (
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.ad)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-[var(--kd-border)] bg-[var(--kd-surface)] text-sm font-medium"
+                            >
+                              <MapPin className="w-4 h-4 text-[var(--kd-bright)]" aria-hidden="true" />
+                              <span className="truncate max-w-[230px]">{o.ad}</span>
+                            </a>
+                          ) : null}
+                        </div>
+
+                        {isAdmin ? (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {o.id ? (
+                              <a
+                                href={`${BOOKING_KOALA_ADMIN_URL}/admin/booking/reschedule/1/1/${encodeURIComponent(o.id)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--kd-border)] bg-[var(--kd-surface)] text-sm font-semibold text-[var(--kd-bright)]"
+                              >
+                                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                                {t("Abrir no Booking Koala")}
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--kd-muted)] py-2">
+                                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                                {t("Recorrente fixa: entra completa quando chegar o lembrete da véspera.")}
+                              </span>
+                            )}
+
+                            <button
+                              type="button"
+                              disabled={busyKey === o.k}
+                              onClick={async () => {
+                                setBusyKey(o.k);
+                                try {
+                                  await onToggleHide(o.k, true);
+                                  setExpandedKey(null);
+                                } finally {
+                                  setBusyKey(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--kd-border)] bg-[var(--kd-surface)] text-sm font-medium text-[var(--kd-danger-text)] kd-press"
+                            >
+                              <EyeOff className="w-4 h-4" aria-hidden="true" />
+                              {t("Tirar da agenda")}
+                            </button>
+                          </div>
+                        ) : !o.id ? (
+                          <p className="inline-flex items-center gap-1.5 text-xs text-[var(--kd-muted)] pt-1">
+                            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                            {t("Recorrente fixa da semana.")}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      {/* Removed / unconfirmed cleanings */}
+      {goneRows.length > 0 ? (
+        <details className="kd-card p-4 text-sm text-[var(--kd-muted)]">
+          <summary className="cursor-pointer font-semibold flex items-center justify-between list-none min-h-[36px]">
+            <span>{t("Saíram da agenda deste dia")} ({goneRows.length})</span>
+            <ChevronDown className="w-4 h-4" aria-hidden="true" />
+          </summary>
+          <ul className="mt-2.5 space-y-2 border-t border-[var(--kd-border)] pt-2.5">
+            {goneRows.map((o) => {
+              const canRestore = hiddenBookings[o.k] === 1 || !o.gone;
+              return (
+                <li
+                  key={o.k}
+                  className="flex flex-wrap items-center justify-between gap-2 text-[13px]"
+                >
+                  <div>
+                    <b className="text-[var(--kd-ink)] tabular-nums">
+                      {clockLabel(o.st)}
+                    </b>{" "}
+                    <span className="text-[var(--kd-ink)] font-medium">
+                      {o.cu || `#${o.id}`}
+                    </span>{" "}
+                    — {t(getGoneReason(o, hiddenBookings))}
+                  </div>
+                  {isAdmin && canRestore ? (
+                    <button
+                      type="button"
+                      disabled={busyKey === o.k}
+                      onClick={async () => {
+                        setBusyKey(o.k);
+                        try {
+                          await onToggleHide(o.k, false);
+                        } finally {
+                          setBusyKey(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 min-h-[38px] px-3 rounded-full border border-[var(--kd-border)] bg-[var(--kd-surface-muted)] text-[var(--kd-ink)] text-xs font-semibold kd-press"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                      {t("Voltar pra agenda")}
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}

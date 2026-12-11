@@ -1,0 +1,52 @@
+# KoalaDash
+
+Painel operacional ao vivo (PWA mobile) para empresas de limpeza que usam o
+Booking Koala. Lê os e-mails do Gmail da empresa, acompanha a agenda, os
+cleaners, os pagamentos e os alertas em tempo real.
+
+## O que já vem pronto
+
+- Login com conta de administrador (acesso total) e contas de equipe.
+- Conexão com o Gmail via Google OAuth (somente leitura).
+- Sincronização e leitura dos e-mails do Booking Koala, Square, Venmo e Zelle.
+- Agenda do dia com status de cada limpeza (a caminho, chegou, limpando, finalizada, atrasada).
+- Aba de alertas e pagamentos, com confirmação de reservas.
+- Caixa financeiro com o que entrou, o que está pendente e o que foi pago.
+- Notificações push (inclusive no iPhone instalado na Tela de Início).
+
+## Desenvolvimento local
+
+```bash
+npm install
+cp .env.example .env.local # preencha as variáveis
+npm run dev -- -p 3050
+```
+
+## Deploy na Vercel
+
+Configure as variáveis de ambiente no projeto da Vercel (Preview e Production):
+
+- `ADMIN_EMAIL` e `ADMIN_PASSWORD` (a conta administradora)
+- `SESSION_SECRET` (chave aleatória forte)
+- `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI`
+- `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` (persistência compartilhada entre Vercel e localhost; aplique as migrations em `supabase/migrations/`)
+- `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Realtime)
+- `GOOGLE_REFRESH_TOKEN` (opcional: pré-conecta o Gmail via env)
+
+No Google Cloud Console, adicione nas **URIs de redirecionamento autorizados** do
+OAuth Client:
+
+- `http://localhost:3050/api/auth/google/callback`
+- `https://<seu-dominio>.vercel.app/api/auth/google/callback`
+
+## Personalização (marca)
+
+O arquivo `.env.local` (ou `src/lib/brand.ts`) concentra o que muda por cliente:
+
+- `NEXT_PUBLIC_COMPANY_NAME`: nome da empresa que aparece nas mensagens.
+- `NEXT_PUBLIC_BOOKING_KOALA_ADMIN_URL`: domínio do Booking Koala da empresa, usado nos links de reagendamento.
+- `NEXT_PUBLIC_SUPPORT_EMAIL`: e-mail de contato exibido.
+
+As cores ficam nos tokens `--kd-*` em `src/app/globals.css`, e o ícone em
+`src/components/koaladash/BrandLogo.tsx` + `public/brand/`.
