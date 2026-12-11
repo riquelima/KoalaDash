@@ -25,6 +25,7 @@ import {
 const GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/userinfo.email",
+  "https://www.googleapis.com/auth/userinfo.profile",
 ].join(" ");
 
 const BOOKING_KOALA_SENDERS = (
@@ -112,11 +113,33 @@ async function fetchGmailProfileEmail(accessToken: string): Promise<string | nul
   return data.emailAddress || null;
 }
 
+/** Google display name and avatar for the admin panel (best effort). */
+async function fetchGoogleProfile(
+  accessToken: string,
+): Promise<{ name: string | null; picture: string | null }> {
+  try {
+    const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return { name: null, picture: null };
+    const data = (await res.json()) as { name?: string; picture?: string };
+    return { name: data.name || null, picture: data.picture || null };
+  } catch {
+    return { name: null, picture: null };
+  }
+}
+
+export interface GoogleAccountToken extends OAuthTokenRecord {
+  name: string | null;
+  picture: string | null;
+}
+
 export async function exchangeGoogleCode(params: {
   code: string;
   origin: string;
   tenant?: string;
-}): Promise<OAuthTokenRecord> {
+}): Promise<GoogleAccountToken> {
   const cfg = getGoogleOAuthConfig(params.origin);
   if (!cfg.configured) {
     throw new Error("Google OAuth Client ID/Secret não configurado.");
@@ -153,6 +176,7 @@ export async function exchangeGoogleCode(params: {
 
   const email =
     (await fetchGmailProfileEmail(tokenJson.access_token)) || existing?.email || null;
+  const profile = await fetchGoogleProfile(tokenJson.access_token);
   return {
     email,
     clientId: cfg.clientId,
@@ -161,6 +185,8 @@ export async function exchangeGoogleCode(params: {
     expiresAt: Date.now() + (tokenJson.expires_in ?? 3600) * 1000,
     scope: tokenJson.scope || GMAIL_SCOPES,
     updatedAt: Date.now(),
+    name: profile.name,
+    picture: profile.picture,
   };
 }
 

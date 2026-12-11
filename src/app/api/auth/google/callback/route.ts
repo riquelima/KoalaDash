@@ -13,7 +13,7 @@ import {
 } from "@/lib/server/gmail-sync";
 import { getRequestOrigin, isHttpsRequest } from "@/lib/server/origin";
 import { loadOrCreateAccount } from "@/lib/server/access";
-import { DEFAULT_TENANT, normalizeTenant, saveAccount } from "@/lib/server/store";
+import { DEFAULT_TENANT, loadAccount, normalizeTenant, saveAccount } from "@/lib/server/store";
 
 function isLegacyAdmin(email: string): boolean {
   const adminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -79,7 +79,13 @@ export async function GET(request: Request) {
       const tenant = normalizeTenant(email);
       await connectGoogleAccount(record, tenant);
       const account = await loadOrCreateAccount(tenant);
-      await saveAccount({ ...account, email, lastLoginAt: Date.now() });
+      await saveAccount({
+        ...account,
+        email,
+        name: record.name || account.name,
+        picture: record.picture || account.picture,
+        lastLoginAt: Date.now(),
+      });
       await setSessionCookie(
         { email: tenant, role: "admin", tenant, provider: "google" },
         { isHttps: isHttpsRequest(request) },
@@ -93,6 +99,16 @@ export async function GET(request: Request) {
       (signed?.email ? tenantForEmail(signed.email) : DEFAULT_TENANT);
     const record = await exchangeGoogleCode({ code, origin, tenant });
     await connectGoogleAccount(record, tenant);
+
+    const existingAccount = await loadAccount(tenant);
+    if (existingAccount) {
+      await saveAccount({
+        ...existingAccount,
+        name: record.name || existingAccount.name,
+        picture: record.picture || existingAccount.picture,
+        lastLoginAt: Date.now(),
+      });
+    }
 
     if (!session && signed?.email) {
       await setSessionCookie(

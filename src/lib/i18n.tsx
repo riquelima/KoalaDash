@@ -407,6 +407,20 @@ const en: Record<string, string> = {
     "Notice sent to {n} device(s) across {tenants} account(s).",
   "Entre como administrador para conectar o Gmail.":
     "Sign in as an administrator to connect Gmail.",
+  // Admin tab
+  "Administração": "Administration",
+  "Usuários do aplicativo": "App users",
+  "Contas que entraram com o Google, com os dados do perfil.":
+    "Accounts that signed in with Google, with their profile data.",
+  "Total": "Total",
+  "Ativas": "Active",
+  "Enviar aviso para todos": "Send notice to everyone",
+  "O aviso aparece nos Alertas e vai por push para todos os aparelhos inscritos de todas as contas.":
+    "The notice appears in Alerts and goes by push to every subscribed device of every account.",
+  "Escreva a notificação para todos os usuários…":
+    "Write the notification for all users…",
+  "Enviar para todos": "Send to everyone",
+  "último acesso {date}": "last login {date}",
 };
 const es: Record<string, string> = {
   // Login
@@ -793,6 +807,20 @@ const es: Record<string, string> = {
     "Aviso enviado a {n} dispositivo(s) en {tenants} cuenta(s).",
   "Entre como administrador para conectar o Gmail.":
     "Entra como administrador para conectar Gmail.",
+  // Admin tab
+  "Administração": "Administración",
+  "Usuários do aplicativo": "Usuarios de la aplicación",
+  "Contas que entraram com o Google, com os dados do perfil.":
+    "Cuentas que entraron con Google, con los datos del perfil.",
+  "Total": "Total",
+  "Ativas": "Activas",
+  "Enviar aviso para todos": "Enviar aviso a todos",
+  "O aviso aparece nos Alertas e vai por push para todos os aparelhos inscritos de todas as contas.":
+    "El aviso aparece en Alertas y va por push a todos los dispositivos suscritos de todas las cuentas.",
+  "Escreva a notificação para todos os usuários…":
+    "Escribe la notificación para todos los usuarios…",
+  "Enviar para todos": "Enviar a todos",
+  "último acesso {date}": "último acceso {date}",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {

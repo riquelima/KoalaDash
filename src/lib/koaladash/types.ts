@@ -291,6 +291,9 @@ export interface PushSubscriptionRecord {
 export interface AccountRecord {
   tenant: string;
   email: string;
+  /** Display name and avatar collected from the Google profile. */
+  name?: string;
+  picture?: string;
   createdAt: number;
   trialEndsAt: number;
   blocked?: 0 | 1;

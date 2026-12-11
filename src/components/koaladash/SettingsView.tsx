@@ -39,7 +39,6 @@ interface SettingsViewProps {
   onTriggerFullSync: () => Promise<void>;
   onDisconnectGmail: () => Promise<void>;
   onSaveRecurring: (items: RecurringRule[]) => Promise<void>;
-  onOpenAccounts?: () => void;
   onLogout: () => Promise<void>;
 }
 
@@ -70,7 +69,6 @@ export function SettingsView({
   onTriggerFullSync,
   onDisconnectGmail,
   onSaveRecurring,
-  onOpenAccounts,
   onLogout,
 }: SettingsViewProps) {
   const isAdmin = role === "admin";
@@ -560,22 +558,6 @@ export function SettingsView({
               <span className="kd-title block">{t("Usuários com Acesso")}</span>
               <span className="kd-body-sm text-[var(--kd-muted)]">
                 {userEmail} (Admin)
-              </span>
-            </span>
-            <ChevronRight className="w-5 h-5 text-[var(--kd-soft)] flex-none" aria-hidden="true" />
-          </button>
-        ) : null}
-
-        {onOpenAccounts ? (
-          <button
-            type="button"
-            onClick={onOpenAccounts}
-            className="w-full kd-row flex items-center justify-between gap-3 text-left kd-press"
-          >
-            <span className="min-w-0">
-              <span className="kd-title block">{t("Contas Gmail")}</span>
-              <span className="kd-body-sm text-[var(--kd-muted)]">
-                {t("Ver contas, dias de teste e bloqueios")}
               </span>
             </span>
             <ChevronRight className="w-5 h-5 text-[var(--kd-soft)] flex-none" aria-hidden="true" />

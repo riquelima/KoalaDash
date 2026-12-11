@@ -10,6 +10,7 @@ import {
   CalendarDays,
   RefreshCw,
   Settings,
+  Users,
   X,
 } from "./fa-icons";
 import {
@@ -55,7 +56,7 @@ import { TrialLockScreen } from "./TrialLockScreen";
 import { AccountsAdminView } from "./AccountsAdminView";
 import { useI18n } from "@/lib/i18n";
 
-type TabId = "agenda" | "alertas" | "pag";
+type TabId = "agenda" | "alertas" | "pag" | "admin";
 
 interface LiveToastItem {
   id: string;
@@ -128,7 +129,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
 
   const [tab, setTab] = useState<TabId>("agenda");
-  const [screen, setScreen] = useState<"tabs" | "settings" | "accounts">("tabs");
+  const [screen, setScreen] = useState<"tabs" | "settings">("tabs");
   const [trialLock, setTrialLock] = useState<TrialStatus | null>(null);
   const [navDir, setNavDir] = useState<"forward" | "back">("forward");
   const [selectedDay, setSelectedDay] = useState<string>(() => etParts(Date.now()).key);
@@ -344,7 +345,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     if (!pullRefreshingRef.current) setPull(0);
   }, [setPull]);
 
-  type ViewSnapshot = { screen: "tabs" | "settings" | "accounts"; tab: TabId };
+  type ViewSnapshot = { screen: "tabs" | "settings"; tab: TabId };
   const viewStackRef = useRef<ViewSnapshot[]>([]);
   const viewRef = useRef<ViewSnapshot>({ screen, tab });
   viewRef.current = { screen, tab };
@@ -381,17 +382,10 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     mainScrollRef.current?.scrollTo({ top: 0 });
   }, [pushView]);
 
-  const openAccounts = useCallback(() => {
-    pushView();
-    setNavDir("forward");
-    setScreen("accounts");
-    mainScrollRef.current?.scrollTo({ top: 0 });
-  }, [pushView]);
-
   const switchTab = useCallback(
     (id: TabId) => {
       if (id !== tab) pushView();
-      const order: TabId[] = ["agenda", "alertas", "pag"];
+      const order: TabId[] = ["agenda", "alertas", "pag", "admin"];
       setNavDir(order.indexOf(id) >= order.indexOf(tab) ? "forward" : "back");
       setTab(id);
       setScreen("tabs");
@@ -421,7 +415,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
       tabParam &&
       (sessionRole === "team"
         ? ["agenda", "alertas"].includes(tabParam)
-        : ["agenda", "alertas", "pag"].includes(tabParam))
+        : ["agenda", "alertas", "pag", "admin"].includes(tabParam))
     ) {
       setTab(tabParam);
     }
@@ -611,6 +605,14 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
       setTab("agenda");
     }
   }, [session?.role, tab]);
+
+  // The Admin tab only exists for the platform administrator.
+  const platformTenant = (data?.user.tenant || "default") === "default";
+  useEffect(() => {
+    if (tab === "admin" && !platformTenant) {
+      setTab("agenda");
+    }
+  }, [tab, platformTenant]);
 
   const handleDismissAlert = useCallback(
     (alertId: string) => {
@@ -875,6 +877,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     agenda: t("Agenda"),
     alertas: t("Alertas"),
     pag: t("Caixa"),
+    admin: t("Admin"),
   };
 
   return (
@@ -1146,6 +1149,10 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
                         />
                       ) : null}
 
+                      {isPlatformAdmin && tab === "admin" ? (
+                        <AccountsAdminView />
+                      ) : null}
+
                     </>
                   ) : screen === "settings" ? (
                     <SettingsView
@@ -1163,11 +1170,8 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
                       onTriggerFullSync={() => triggerSync(true)}
                       onDisconnectGmail={handleDisconnectGmail}
                       onSaveRecurring={handleSaveRecurring}
-                      onOpenAccounts={isPlatformAdmin ? openAccounts : undefined}
                       onLogout={handleLogout}
                     />
-                  ) : screen === "accounts" ? (
-                    <AccountsAdminView onBack={goBack} />
                   ) : null}
                 </div>
               </TabErrorBoundary>
@@ -1182,19 +1186,26 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
             className="kd-bottom-nav relative flex-none z-40 w-full px-3 pt-1 pb-[max(10px,env(safe-area-inset-bottom))]"
           >
             <div
-              data-tabs={isAdmin ? "3" : "2"}
-              className={`mx-auto max-w-[358px] grid ${isAdmin ? "grid-cols-3" : "grid-cols-2"} gap-0.5 p-1.5 rounded-full border border-[#2a7159]/55 bg-[#103a2f]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
+              data-tabs={isPlatformAdmin ? "4" : isAdmin ? "3" : "2"}
+              className={`mx-auto max-w-[358px] grid ${isPlatformAdmin ? "grid-cols-4" : isAdmin ? "grid-cols-3" : "grid-cols-2"} gap-0.5 p-1.5 rounded-full border border-[#2a7159]/55 bg-[#103a2f]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
             >
-              {(isAdmin
+              {(isPlatformAdmin
                 ? ([
                     { id: "agenda", label: t("Agenda"), Icon: CalendarDays, badge: 0 },
                     { id: "alertas", label: t("Alertas"), Icon: Bell, badge: alertBadgeCount },
                     { id: "pag", label: t("Caixa"), Icon: Banknote, badge: payBadgeCount },
+                    { id: "admin", label: t("Admin"), Icon: Users, badge: 0 },
                   ] as const)
-                : ([
-                    { id: "agenda", label: t("Agenda"), Icon: CalendarDays, badge: 0 },
-                    { id: "alertas", label: t("Alertas"), Icon: Bell, badge: alertBadgeCount },
-                  ] as const)
+                : isAdmin
+                  ? ([
+                      { id: "agenda", label: t("Agenda"), Icon: CalendarDays, badge: 0 },
+                      { id: "alertas", label: t("Alertas"), Icon: Bell, badge: alertBadgeCount },
+                      { id: "pag", label: t("Caixa"), Icon: Banknote, badge: payBadgeCount },
+                    ] as const)
+                  : ([
+                      { id: "agenda", label: t("Agenda"), Icon: CalendarDays, badge: 0 },
+                      { id: "alertas", label: t("Alertas"), Icon: Bell, badge: alertBadgeCount },
+                    ] as const)
               ).map(({ id, label, Icon, badge }) => {
                 const active = tab === id;
                 return (

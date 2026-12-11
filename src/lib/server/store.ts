@@ -594,6 +594,8 @@ function mapAccountRow(row: Record<string, unknown>): AccountRecord {
   return {
     tenant,
     email: String(row.email || tenant),
+    name: row.name ? String(row.name) : undefined,
+    picture: row.picture ? String(row.picture) : undefined,
     createdAt: row.created_at ? Date.parse(String(row.created_at)) : Date.now(),
     trialEndsAt: row.trial_ends_at
       ? Date.parse(String(row.trial_ends_at))
@@ -650,6 +652,8 @@ export async function saveAccount(record: AccountRecord): Promise<void> {
         body: JSON.stringify({
           tenant,
           email: record.email,
+          name: record.name || null,
+          picture: record.picture || null,
           created_at: new Date(record.createdAt).toISOString(),
           trial_ends_at: new Date(record.trialEndsAt).toISOString(),
           blocked: Boolean(record.blocked),

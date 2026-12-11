@@ -4,6 +4,8 @@
 CREATE TABLE IF NOT EXISTS public.kd_accounts (
   tenant TEXT PRIMARY KEY,
   email TEXT NOT NULL,
+  name TEXT,
+  picture TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   trial_ends_at TIMESTAMPTZ NOT NULL,
   blocked BOOLEAN NOT NULL DEFAULT FALSE,
