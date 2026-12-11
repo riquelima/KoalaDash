@@ -287,3 +287,21 @@ export interface PushSubscriptionRecord {
   updatedAt: number;
 }
 
+/** One Gmail/Google workspace: the tenant registry used by the trial lock. */
+export interface AccountRecord {
+  tenant: string;
+  email: string;
+  createdAt: number;
+  trialEndsAt: number;
+  blocked?: 0 | 1;
+  lastLoginAt?: number;
+}
+
+export interface TrialStatus {
+  locked: boolean;
+  createdAt: number;
+  trialEndsAt: number;
+  daysLeft: number;
+  blocked: boolean;
+}
+

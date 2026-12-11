@@ -43,16 +43,19 @@ import {
 import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 import {
   buildSupabaseHeaders,
+  listAccounts,
   listConnectedTenants,
   loadManagedUsers,
   loadOAuthTokens,
   loadPushSubscriptions,
   loadState,
+  saveAccount,
   saveManagedUser,
   saveOAuthTokens,
   savePushSubscription,
   saveState,
 } from "@/lib/server/store";
+import { getTrialStatus, loadOrCreateAccount } from "@/lib/server/access";
 
 describe("KoalaDash API routes integration", () => {
   const dataFile = path.join(process.cwd(), ".data", "koaladash.json");
@@ -788,5 +791,48 @@ describe("multi-tenant store isolation", () => {
   it("normalizes tenant keys so one Google account never splits in two", async () => {
     await saveState((cur) => ({ ...cur, commissionPct: 55 }), "User@Example.com");
     expect((await loadState("user@example.com")).commissionPct).toBe(55);
+  });
+});
+
+describe("trial lock", () => {
+  const dataFile = path.join(process.cwd(), ".data", "koaladash.json");
+
+  beforeEach(async () => {
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    await fs.rm(dataFile, { force: true });
+  });
+
+  afterEach(async () => {
+    await fs.rm(dataFile, { force: true });
+  });
+
+  it("locks a Google workspace after the trial and never locks the platform admin", async () => {
+    const fresh = await getTrialStatus("user@example.com");
+    expect(fresh.locked).toBe(false);
+    expect(fresh.daysLeft).toBeGreaterThan(0);
+
+    const account = await loadOrCreateAccount("user@example.com");
+    await saveAccount({ ...account, trialEndsAt: Date.now() - 1000 });
+    expect((await getTrialStatus("user@example.com")).locked).toBe(true);
+
+    await saveAccount({
+      ...account,
+      trialEndsAt: Date.now() + 86_400_000,
+      blocked: 1,
+    });
+    const blocked = await getTrialStatus("user@example.com");
+    expect(blocked.locked).toBe(true);
+    expect(blocked.blocked).toBe(true);
+
+    await saveAccount({
+      ...account,
+      trialEndsAt: Date.now() + 7 * 86_400_000,
+      blocked: 0,
+    });
+    expect((await getTrialStatus("user@example.com")).locked).toBe(false);
+
+    expect((await getTrialStatus("default")).locked).toBe(false);
+    expect((await listAccounts()).map((a) => a.tenant)).toContain("user@example.com");
   });
 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildSchedule } from "@/lib/koaladash/schedule-engine";
 import { getServerSession, refreshSessionIfNeeded } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import {
   getGoogleOAuthConfig,
   shouldSkipAutoPoll,
@@ -14,6 +15,9 @@ export async function GET(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   await refreshSessionIfNeeded(session, isHttpsRequest(request));
 

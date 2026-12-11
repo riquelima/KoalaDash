@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { WebPushSubscriptionJSON } from "@/lib/koaladash/types";
 import { getServerSession } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import { savePushSubscription } from "@/lib/server/store";
 
 export async function POST(request: Request) {
@@ -8,6 +9,9 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   try {
     const body = (await request.json()) as {

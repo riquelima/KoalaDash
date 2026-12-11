@@ -1,4 +1,5 @@
 import { getServerSession } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import { subscribeRealtimeEvents } from "@/lib/server/realtime";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,9 @@ export async function GET(request: Request) {
   if (!session) {
     return new Response("Unauthorized", { status: 401 });
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   const encoder = new TextEncoder();
 

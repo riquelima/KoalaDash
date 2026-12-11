@@ -12,7 +12,8 @@ import {
   syncGmail,
 } from "@/lib/server/gmail-sync";
 import { getRequestOrigin, isHttpsRequest } from "@/lib/server/origin";
-import { DEFAULT_TENANT, normalizeTenant } from "@/lib/server/store";
+import { loadOrCreateAccount } from "@/lib/server/access";
+import { DEFAULT_TENANT, normalizeTenant, saveAccount } from "@/lib/server/store";
 
 function isLegacyAdmin(email: string): boolean {
   const adminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -77,6 +78,8 @@ export async function GET(request: Request) {
       }
       const tenant = normalizeTenant(email);
       await connectGoogleAccount(record, tenant);
+      const account = await loadOrCreateAccount(tenant);
+      await saveAccount({ ...account, email, lastLoginAt: Date.now() });
       await setSessionCookie(
         { email: tenant, role: "admin", tenant, provider: "google" },
         { isHttps: isHttpsRequest(request) },

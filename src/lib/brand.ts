@@ -16,3 +16,11 @@ export const BOOKING_KOALA_ADMIN_URL = (
 
 export const SUPPORT_EMAIL =
   process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || "hello@koaladash.app";
+
+// Digits only, with country code. Used by the trial lock contact button.
+export const WHATSAPP_CONTACT =
+  process.env.NEXT_PUBLIC_WHATSAPP_CONTACT?.trim() || "5571999088651";
+
+export function whatsAppLink(message: string): string {
+  return `https://wa.me/${WHATSAPP_CONTACT}?text=${encodeURIComponent(message)}`;
+}

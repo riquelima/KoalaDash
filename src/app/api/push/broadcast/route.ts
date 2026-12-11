@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { withAnnouncementIcon } from "@/lib/koaladash/notification-copy";
 import type { ParsedMessage } from "@/lib/koaladash/types";
 import { getServerSession } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import { dispatchPushNotifications } from "@/lib/server/push";
 import { emitRealtimeEvent } from "@/lib/server/realtime";
 import { saveState } from "@/lib/server/store";
@@ -19,6 +20,9 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   try {
     const tenant = session.tenant || "default";

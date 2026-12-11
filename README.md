@@ -22,6 +22,17 @@ cleaners, os pagamentos e os alertas em tempo real.
 - **Login por e-mail e senha**: continua disponível para o administrador
   (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) e para usuários de equipe criados por ele.
 
+## Contas Gmail e período de teste
+
+- Cada conta Google tem 7 dias de teste (`TRIAL_DAYS`). Depois disso o app fica
+  bloqueado e mostra a tela de contato com o WhatsApp
+  (`NEXT_PUBLIC_WHATSAPP_CONTACT`).
+- O administrador principal (`ADMIN_EMAIL`) nunca é bloqueado e vê a lista de
+  contas em Ajustes → Contas Gmail, onde pode liberar mais 7 dias, bloquear ou
+  desbloquear cada conta.
+- A trava é validada no servidor: `/api/live`, sync, operações, configurações e
+  push recusam requisições de contas bloqueadas.
+
 ## Desenvolvimento local
 
 ```bash

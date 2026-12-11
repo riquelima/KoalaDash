@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_RECURRING_RULES } from "@/lib/koaladash/schedule-engine";
 import type {
+  AccountRecord,
   ManagedUser,
   KoalaDashPersistedState,
   PushSubscriptionRecord,
@@ -36,6 +37,7 @@ interface LocalDiskPayload {
   oauthByTenant: Record<string, OAuthTokenRecord>;
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
   users?: Record<string, ManagedUser>;
+  accounts?: Record<string, AccountRecord>;
 }
 
 const DATA_DIR =
@@ -134,9 +136,16 @@ async function readDisk(): Promise<LocalDiskPayload> {
       oauthByTenant,
       pushSubscriptions: parsed.pushSubscriptions || {},
       users: parsed.users || {},
+      accounts: parsed.accounts || {},
     };
   } catch {
-    return { states: {}, oauthByTenant: {}, pushSubscriptions: {}, users: {} };
+    return {
+      states: {},
+      oauthByTenant: {},
+      pushSubscriptions: {},
+      users: {},
+      accounts: {},
+    };
   }
 }
 
@@ -562,5 +571,85 @@ export async function deleteManagedUser(email: string): Promise<void> {
     const users = { ...(disk.users || {}) };
     delete users[email];
     await writeDisk({ ...disk, users });
+  });
+}
+
+function mapAccountRow(row: Record<string, unknown>): AccountRecord {
+  const tenant = String(row.tenant || "");
+  return {
+    tenant,
+    email: String(row.email || tenant),
+    createdAt: row.created_at ? Date.parse(String(row.created_at)) : Date.now(),
+    trialEndsAt: row.trial_ends_at
+      ? Date.parse(String(row.trial_ends_at))
+      : Date.now(),
+    blocked: row.blocked ? 1 : 0,
+    lastLoginAt: row.last_login_at
+      ? Date.parse(String(row.last_login_at))
+      : undefined,
+  };
+}
+
+export async function loadAccount(
+  tenantInput: string,
+): Promise<AccountRecord | null> {
+  const tenant = normalizeTenant(tenantInput);
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      supa,
+      `kd_accounts?tenant=eq.${encodeURIComponent(tenant)}&limit=1`,
+    );
+    const row = rows?.[0];
+    return row ? mapAccountRow(row) : null;
+  }
+
+  const disk = await readDisk();
+  return disk.accounts?.[tenant] ?? null;
+}
+
+export async function listAccounts(): Promise<AccountRecord[]> {
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      supa,
+      "kd_accounts?select=*&order=created_at.asc",
+    );
+    return (rows || []).map(mapAccountRow);
+  }
+
+  const disk = await readDisk();
+  return Object.values(disk.accounts || {}).sort(
+    (a, b) => a.createdAt - b.createdAt,
+  );
+}
+
+export async function saveAccount(record: AccountRecord): Promise<void> {
+  const tenant = normalizeTenant(record.tenant);
+  return enqueueLocked(async () => {
+    const supa = getSupabaseConfig();
+    if (supa) {
+      await supabaseFetch(supa, "kd_accounts", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify({
+          tenant,
+          email: record.email,
+          created_at: new Date(record.createdAt).toISOString(),
+          trial_ends_at: new Date(record.trialEndsAt).toISOString(),
+          blocked: Boolean(record.blocked),
+          last_login_at: record.lastLoginAt
+            ? new Date(record.lastLoginAt).toISOString()
+            : null,
+        }),
+      });
+      return;
+    }
+
+    const disk = await readDisk();
+    await writeDisk({
+      ...disk,
+      accounts: { ...(disk.accounts || {}), [tenant]: { ...record, tenant } },
+    });
   });
 }

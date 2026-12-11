@@ -39,6 +39,7 @@ import type {
   RecurringRule,
   ScheduledBooking,
   StatusEvent,
+  TrialStatus,
   UserSession,
 } from "@/lib/koaladash/types";
 import { SettingsView } from "./SettingsView";
@@ -50,6 +51,8 @@ import { LoginScreen } from "./LoginScreen";
 import { NotificationPromptBanner } from "./NotificationPromptBanner";
 import { SplashLaunchScreen } from "./SplashLaunchScreen";
 import { TabErrorBoundary } from "./TabErrorBoundary";
+import { TrialLockScreen } from "./TrialLockScreen";
+import { AccountsAdminView } from "./AccountsAdminView";
 import { useI18n } from "@/lib/i18n";
 
 type TabId = "agenda" | "alertas" | "pag";
@@ -124,7 +127,8 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
 
   const [tab, setTab] = useState<TabId>("agenda");
-  const [screen, setScreen] = useState<"tabs" | "settings">("tabs");
+  const [screen, setScreen] = useState<"tabs" | "settings" | "accounts">("tabs");
+  const [trialLock, setTrialLock] = useState<TrialStatus | null>(null);
   const [navDir, setNavDir] = useState<"forward" | "back">("forward");
   const [selectedDay, setSelectedDay] = useState<string>(() => etParts(Date.now()).key);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -174,8 +178,21 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
           setData(null);
           return;
         }
+        if (res.status === 403) {
+          const locked = (await res.json().catch(() => null)) as {
+            locked?: boolean;
+            trial?: TrialStatus;
+          } | null;
+          if (locked?.locked && locked.trial) {
+            setTrialLock(locked.trial);
+            setData(null);
+            return;
+          }
+          return;
+        }
         if (!res.ok) return;
         const json = (await res.json()) as LivePayload;
+        setTrialLock(null);
 
         // Detect newly arrived alerts in real time & raise in-app + OS notifications
         const incomingAlerts = json.AL || [];
@@ -325,7 +342,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     if (!pullRefreshingRef.current) setPull(0);
   }, [setPull]);
 
-  type ViewSnapshot = { screen: "tabs" | "settings"; tab: TabId };
+  type ViewSnapshot = { screen: "tabs" | "settings" | "accounts"; tab: TabId };
   const viewStackRef = useRef<ViewSnapshot[]>([]);
   const viewRef = useRef<ViewSnapshot>({ screen, tab });
   viewRef.current = { screen, tab };
@@ -359,6 +376,13 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     pushView();
     setNavDir("forward");
     setScreen("settings");
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [pushView]);
+
+  const openAccounts = useCallback(() => {
+    pushView();
+    setNavDir("forward");
+    setScreen("accounts");
     mainScrollRef.current?.scrollTo({ top: 0 });
   }, [pushView]);
 
@@ -789,7 +813,19 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     );
   }
 
+  if (trialLock?.locked) {
+    return (
+      <TrialLockScreen
+        email={session.email}
+        trialEndsAt={trialLock.trialEndsAt}
+        onSignOut={handleLogout}
+      />
+    );
+  }
+
   const isAdmin = session.role === "admin";
+  const isPlatformAdmin =
+    isAdmin && (data?.user.tenant || "default") === "default";
   const allBookings = data ? Object.values(data.O) : [];
   const gmailConnected = Boolean(data?.gmailConnected);
   const headerStatus = !isAdmin
@@ -1085,8 +1121,11 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
                       onTriggerFullSync={() => triggerSync(true)}
                       onDisconnectGmail={handleDisconnectGmail}
                       onSaveRecurring={handleSaveRecurring}
+                      onOpenAccounts={isPlatformAdmin ? openAccounts : undefined}
                       onLogout={handleLogout}
                     />
+                  ) : screen === "accounts" ? (
+                    <AccountsAdminView onBack={goBack} />
                   ) : null}
                 </div>
               </TabErrorBoundary>

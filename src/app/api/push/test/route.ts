@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import { dispatchPushNotifications } from "@/lib/server/push";
 import { emitRealtimeEvent } from "@/lib/server/realtime";
 
@@ -8,6 +9,9 @@ export async function POST() {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   const payload = {
     title: "✅ Notificações ativadas",

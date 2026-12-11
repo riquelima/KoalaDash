@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildSchedule } from "@/lib/koaladash/schedule-engine";
 import { getServerSession } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import { syncGmail } from "@/lib/server/gmail-sync";
 import { loadState } from "@/lib/server/store";
 
@@ -15,6 +16,9 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   try {
     const tenant = session.tenant || "default";

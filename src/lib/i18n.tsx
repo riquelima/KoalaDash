@@ -373,6 +373,30 @@ const en: Record<string, string> = {
     "Check that the right Gmail account is connected and try syncing again.",
   "Buscando…": "Searching…",
   "Tentar novamente": "Try again",
+  // Trial lock and platform accounts
+  "Acesso pausado": "Access paused",
+  "O período de teste desta conta terminou. Para continuar usando o KoalaDash, fale com o administrador.":
+    "This account's trial has ended. To keep using KoalaDash, contact the administrator.",
+  "Encerrado em {date}": "Ended on {date}",
+  "Falar no WhatsApp": "Contact on WhatsApp",
+  "Não foi possível carregar as contas.": "Could not load the accounts.",
+  "Não foi possível atualizar a conta.": "Could not update the account.",
+  "Contas Gmail": "Gmail accounts",
+  "{n} contas": "{n} accounts",
+  "Período de teste": "Trial period",
+  "Cada login com Google cria um painel isolado com 7 dias de teste.":
+    "Each Google sign-in creates an isolated workspace with a 7-day trial.",
+  "Carregando…": "Loading…",
+  "Nenhuma conta Gmail criada ainda.": "No Gmail account has signed up yet.",
+  "Criada em {date} · {n} dias": "Created {date} · {n} days ago",
+  "Bloqueada": "Blocked",
+  "Expirada": "Expired",
+  "Ativa · {n} dias": "Active · {n} days left",
+  "Liberar +7 dias": "Release +7 days",
+  "Desbloquear": "Unlock",
+  "Bloquear": "Lock",
+  "Ver contas, dias de teste e bloqueios":
+    "See accounts, trial days and locks",
 };
 const es: Record<string, string> = {
   // Login
@@ -725,6 +749,30 @@ const es: Record<string, string> = {
     "Revisa si la cuenta correcta de Gmail está conectada e intenta sincronizar de nuevo.",
   "Buscando…": "Buscando…",
   "Tentar novamente": "Intentar de nuevo",
+  // Trial lock and platform accounts
+  "Acesso pausado": "Acceso en pausa",
+  "O período de teste desta conta terminou. Para continuar usando o KoalaDash, fale com o administrador.":
+    "El período de prueba de esta cuenta terminó. Para seguir usando KoalaDash, habla con el administrador.",
+  "Encerrado em {date}": "Finalizado el {date}",
+  "Falar no WhatsApp": "Hablar por WhatsApp",
+  "Não foi possível carregar as contas.": "No se pudieron cargar las cuentas.",
+  "Não foi possível atualizar a conta.": "No se pudo actualizar la cuenta.",
+  "Contas Gmail": "Cuentas de Gmail",
+  "{n} contas": "{n} cuentas",
+  "Período de teste": "Período de prueba",
+  "Cada login com Google cria um painel isolado com 7 dias de teste.":
+    "Cada inicio de sesión con Google crea un panel aislado con 7 días de prueba.",
+  "Carregando…": "Cargando…",
+  "Nenhuma conta Gmail criada ainda.": "Ninguna cuenta de Gmail se ha creado todavía.",
+  "Criada em {date} · {n} dias": "Creada el {date} · {n} días",
+  "Bloqueada": "Bloqueada",
+  "Expirada": "Expirada",
+  "Ativa · {n} dias": "Activa · {n} días",
+  "Liberar +7 dias": "Liberar +7 días",
+  "Desbloquear": "Desbloquear",
+  "Bloquear": "Bloquear",
+  "Ver contas, dias de teste e bloqueios":
+    "Ver cuentas, días de prueba y bloqueos",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {

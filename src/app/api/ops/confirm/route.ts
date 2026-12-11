@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import { saveState } from "@/lib/server/store";
 import type { BookingConfirmationStatus } from "@/lib/koaladash/types";
 
@@ -11,6 +12,9 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   try {
     const body = (await request.json()) as { key?: string; status?: string };

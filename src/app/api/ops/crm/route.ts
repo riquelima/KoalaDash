@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/server/auth";
+import { tenantLockResponse } from "@/lib/server/access";
 import { saveState } from "@/lib/server/store";
 
 export async function POST(request: Request) {
@@ -7,6 +8,9 @@ export async function POST(request: Request) {
   if (!session || session.role !== "admin") {
     return NextResponse.json({ error: "Acesso restrito ao admin." }, { status: 403 });
   }
+
+  const blocked = await tenantLockResponse(session);
+  if (blocked) return blocked;
 
   const body = (await request.json().catch(() => ({}))) as {
     commissionPct?: number;
