@@ -5,7 +5,7 @@ import type { ParsedMessage } from "@/lib/koaladash/types";
 import { notificationCopyForMessage } from "@/lib/koaladash/notification-copy";
 import { dispatchPushNotifications } from "@/lib/server/push";
 import { emitRealtimeEvent } from "@/lib/server/realtime";
-import { saveState } from "@/lib/server/store";
+import { normalizeTenant, saveState } from "@/lib/server/store";
 
 function verifyZelleSecret(request: Request): boolean {
   const expected =
@@ -73,6 +73,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const tenant = normalizeTenant(
+    new URL(request.url).searchParams.get("tenant") ||
+      (typeof body.tenant === "string" ? body.tenant : ""),
+  );
+
   const now = Date.now();
   const timeBucket = Math.floor(now / 120_000); // dedup identical retries inside 2 min
   const fingerprint = crypto
@@ -110,11 +115,11 @@ export async function POST(request: Request) {
         [msgId]: msg,
       },
     };
-  });
+  }, tenant);
 
   let push = { sent: 0, failed: 0, totalTargets: 0 };
   if (inserted) {
-    emitRealtimeEvent("alert", `Zelle ${msg.amt || ""} · ${msg.cu}`);
+    emitRealtimeEvent(tenant, "alert", `Zelle ${msg.amt || ""} · ${msg.cu}`);
     const copy = notificationCopyForMessage(msg);
     push = await dispatchPushNotifications([
       {
@@ -123,7 +128,7 @@ export async function POST(request: Request) {
         url: `/?tab=${copy.tab}`,
         tag: `kd-zelle-${msgId}`,
       },
-    ]).catch(() => ({ sent: 0, failed: 0, totalTargets: 0 }));
+    ], tenant).catch(() => ({ sent: 0, failed: 0, totalTargets: 0 }));
     console.info("[push] zelle", push);
   }
 

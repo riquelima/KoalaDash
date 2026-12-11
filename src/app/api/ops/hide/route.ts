@@ -25,7 +25,7 @@ export async function POST(request: Request) {
         nextHid[key] = -1;
       }
       return { ...cur, hiddenBookings: nextHid };
-    });
+    }, session.tenant || "default");
 
     return NextResponse.json({ ok: true, hiddenBookings: updated.hiddenBookings });
   } catch {

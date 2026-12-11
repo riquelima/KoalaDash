@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       subscription: sub,
       userEmail: session.email,
       userRole: session.role,
+      tenant: session.tenant || "default",
       userAgent: request.headers.get("user-agent") || undefined,
       updatedAt: Date.now(),
     });

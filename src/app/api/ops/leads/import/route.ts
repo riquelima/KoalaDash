@@ -135,7 +135,7 @@ export async function POST(request: Request) {
         };
       });
       return { ...cur, messages };
-    });
+    }, session.tenant || "default");
 
     return NextResponse.json({
       ok: true,

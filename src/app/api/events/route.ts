@@ -60,9 +60,12 @@ export async function GET(request: Request) {
 
       send("connected", { ok: true, at: Date.now() });
 
-      unsubscribe = subscribeRealtimeEvents((ev) => {
-        send("update", ev);
-      });
+      unsubscribe = subscribeRealtimeEvents(
+        (ev) => {
+          send("update", ev);
+        },
+        session.tenant || "default",
+      );
 
       heartbeat = setInterval(() => {
         send("ping", { at: Date.now() });

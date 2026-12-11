@@ -18,6 +18,7 @@ import {
   loadState,
   saveOAuthTokens,
   saveState,
+  DEFAULT_TENANT,
   type OAuthTokenRecord,
 } from "./store";
 
@@ -26,11 +27,27 @@ const GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
 ].join(" ");
 
-const BASE_QUERY =
-  '(from:contact@koaladash.app OR from:bookingkoala.com) "Hi KoalaDash"';
+const BOOKING_KOALA_SENDERS = (
+  process.env.BOOKING_KOALA_EMAIL_SENDERS || "bookingkoala.com"
+)
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
-const PAYMENT_QUERY =
-  '(from:aninha_448@hotmail.com OR from:venmo@venmo.com OR from:squareup.com OR from:square.com OR from:inform.bill.com) subject:("payment received from" OR "paid you" OR "to your Venmo account" OR "Square has sent you" OR "refund for" OR "sent you a payment" OR "sent you $")';
+const BASE_QUERY = `(${BOOKING_KOALA_SENDERS.map((s) => `from:${s}`).join(" OR ")})`;
+
+const PAYMENT_SENDERS = [
+  "venmo@venmo.com",
+  "squareup.com",
+  "square.com",
+  "inform.bill.com",
+  ...(process.env.PAYMENT_EMAIL_SENDERS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+];
+
+const PAYMENT_QUERY = `(${PAYMENT_SENDERS.map((s) => `from:${s}`).join(" OR ")}) subject:("payment received from" OR "paid you" OR "to your Venmo account" OR "Square has sent you" OR "refund for" OR "sent you a payment" OR "sent you $")`;
 
 const LEADS_AND_REVIEWS_QUERY =
   '(from:businessprofile-noreply@google.com OR subject:"fez uma avaliação")';
@@ -98,6 +115,7 @@ async function fetchGmailProfileEmail(accessToken: string): Promise<string | nul
 export async function exchangeGoogleCode(params: {
   code: string;
   origin: string;
+  tenant?: string;
 }): Promise<OAuthTokenRecord> {
   const cfg = getGoogleOAuthConfig(params.origin);
   if (!cfg.configured) {
@@ -125,7 +143,7 @@ export async function exchangeGoogleCode(params: {
     );
   }
 
-  const existing = await loadOAuthTokens();
+  const existing = params.tenant ? await loadOAuthTokens(params.tenant) : null;
   const refreshToken = tokenJson.refresh_token || existing?.refreshToken;
   if (!refreshToken) {
     throw new Error(
@@ -135,7 +153,7 @@ export async function exchangeGoogleCode(params: {
 
   const email =
     (await fetchGmailProfileEmail(tokenJson.access_token)) || existing?.email || null;
-  const record: OAuthTokenRecord = {
+  return {
     email,
     clientId: cfg.clientId,
     refreshToken,
@@ -144,19 +162,29 @@ export async function exchangeGoogleCode(params: {
     scope: tokenJson.scope || GMAIL_SCOPES,
     updatedAt: Date.now(),
   };
-
-  await saveOAuthTokens(record);
-  await saveState((cur) => ({
-    ...cur,
-    gmailConnected: true,
-    gmailEmail: email,
-    lastSyncError: null,
-  }));
-
-  return record;
 }
 
-export async function saveManualRefreshToken(refreshTokenInput: string): Promise<OAuthTokenRecord> {
+/** Persists a Google connection under a workspace and marks it connected. */
+export async function connectGoogleAccount(
+  record: OAuthTokenRecord,
+  tenant: string,
+): Promise<void> {
+  await saveOAuthTokens(record, tenant);
+  await saveState(
+    (cur) => ({
+      ...cur,
+      gmailConnected: true,
+      gmailEmail: record.email,
+      lastSyncError: null,
+    }),
+    tenant,
+  );
+}
+
+export async function saveManualRefreshToken(
+  refreshTokenInput: string,
+  tenant: string,
+): Promise<OAuthTokenRecord> {
   const refreshToken = refreshTokenInput.trim();
   if (!refreshToken) {
     throw new Error("Informe um refresh_token válido.");
@@ -196,32 +224,33 @@ export async function saveManualRefreshToken(refreshTokenInput: string): Promise
     scope: json.scope || GMAIL_SCOPES,
     updatedAt: Date.now(),
   };
-  await saveOAuthTokens(record);
-  await saveState((cur) => ({
-    ...cur,
-    gmailConnected: true,
-    gmailEmail: email,
-    lastSyncError: null,
-  }));
+  await connectGoogleAccount(record, tenant);
   return record;
 }
 
-export async function disconnectGmail(): Promise<void> {
-  await clearOAuthTokens();
-  await saveState((cur) => ({
-    ...cur,
-    gmailConnected: false,
-    gmailEmail: null,
-    lastSyncStatus: "idle",
-    lastSyncError: null,
-  }));
+export async function disconnectGmail(
+  tenant: string = DEFAULT_TENANT,
+): Promise<void> {
+  await clearOAuthTokens(tenant);
+  await saveState(
+    (cur) => ({
+      ...cur,
+      gmailConnected: false,
+      gmailEmail: null,
+      lastSyncStatus: "idle",
+      lastSyncError: null,
+    }),
+    tenant,
+  );
 }
 
-async function getValidAccessToken(): Promise<{
+async function getValidAccessToken(
+  tenant: string = DEFAULT_TENANT,
+): Promise<{
   accessToken: string;
   email: string | null;
 } | null> {
-  const record = await loadOAuthTokens();
+  const record = await loadOAuthTokens(tenant);
   if (!record?.refreshToken) return null;
 
   if (
@@ -257,13 +286,16 @@ async function getValidAccessToken(): Promise<{
   }
 
   const email = record.email || (await fetchGmailProfileEmail(json.access_token));
-  await saveOAuthTokens({
-    ...record,
-    email,
-    accessToken: json.access_token,
-    expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
-    updatedAt: Date.now(),
-  });
+  await saveOAuthTokens(
+    {
+      ...record,
+      email,
+      accessToken: json.access_token,
+      expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
+      updatedAt: Date.now(),
+    },
+    tenant,
+  );
 
   return { accessToken: json.access_token, email };
 }
@@ -372,14 +404,16 @@ function buildSyncQueries(full: boolean, nowMs: number): Array<{ q: string; maxP
   ];
 }
 
-let activeSyncPromise: Promise<{ synced: number; email: string | null }> | null = null;
-let lastSyncFailureAt = 0;
+const activeSyncPromises = new Map<string, Promise<{ synced: number; email: string | null }>>();
+const lastSyncFailureAt = new Map<string, number>();
 
 export function shouldSkipAutoPoll(
   state: Pick<KoalaDashPersistedState, "lastSyncAt" | "lastSyncStatus" | "updatedAt">,
   nowMs = Date.now(),
+  tenant: string = DEFAULT_TENANT,
 ): boolean {
-  if (lastSyncFailureAt && nowMs - lastSyncFailureAt < 75_000) return true;
+  const failureAt = lastSyncFailureAt.get(tenant) || 0;
+  if (failureAt && nowMs - failureAt < 75_000) return true;
   if (
     state.lastSyncStatus === "syncing" &&
     state.updatedAt &&
@@ -398,27 +432,34 @@ export function shouldSkipAutoPoll(
   return false;
 }
 
-export async function syncGmail(options: { full?: boolean } = {}): Promise<{
+export async function syncGmail(
+  options: { full?: boolean } = {},
+  tenant: string = DEFAULT_TENANT,
+): Promise<{
   synced: number;
   email: string | null;
 }> {
-  if (activeSyncPromise) return activeSyncPromise;
+  const running = activeSyncPromises.get(tenant);
+  if (running) return running;
 
-  activeSyncPromise = (async () => {
-    const auth = await getValidAccessToken();
+  const promise = (async () => {
+    const auth = await getValidAccessToken(tenant);
     if (!auth) {
       throw new Error("Gmail ainda não está conectado.");
     }
 
-    await saveState((cur) => ({
-      ...cur,
-      gmailConnected: true,
-      gmailEmail: auth.email || cur.gmailEmail,
-      lastSyncStatus: "syncing",
-      lastSyncError: null,
-    }));
+    await saveState(
+      (cur) => ({
+        ...cur,
+        gmailConnected: true,
+        gmailEmail: auth.email || cur.gmailEmail,
+        lastSyncStatus: "syncing",
+        lastSyncError: null,
+      }),
+      tenant,
+    );
 
-    const currentState = await loadState();
+    const currentState = await loadState(tenant);
     const hadMessagesBefore = Object.keys(currentState.messages).length > 0;
     const messagesMap: Record<string, ParsedMessage> = { ...currentState.messages };
     let newlyParsed = 0;
@@ -440,7 +481,7 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
             }
           : {}),
         messages: { ...cur.messages, ...messagesMap },
-      }));
+      }), tenant);
       dirtySinceCheckpoint = 0;
     }
 
@@ -522,7 +563,7 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
         }
       }
 
-      lastSyncFailureAt = 0;
+      lastSyncFailureAt.delete(tenant);
       await flushCheckpoint(true, Boolean(options.full) && !hasRemaining);
 
       if (newlyIngested.length > 0) {
@@ -532,8 +573,8 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
           Date.now(),
         );
         if (pushPayloads.length > 0) {
-          emitRealtimeEvent("alert", pushPayloads[0].title);
-          const pushResult = await dispatchPushNotifications(pushPayloads).catch(
+          emitRealtimeEvent(tenant, "alert", pushPayloads[0].title);
+          const pushResult = await dispatchPushNotifications(pushPayloads, tenant).catch(
             () => null,
           );
           if (pushResult) {
@@ -544,22 +585,26 @@ export async function syncGmail(options: { full?: boolean } = {}): Promise<{
 
       return { synced: newlyParsed, email: auth.email };
     } catch (err) {
-      lastSyncFailureAt = Date.now();
+      lastSyncFailureAt.set(tenant, Date.now());
       const msg = err instanceof Error ? err.message : "Erro desconhecido no Gmail.";
       if (newlyParsed > 0) {
         await flushCheckpoint(true, false).catch(() => undefined);
         return { synced: newlyParsed, email: auth.email };
       }
-      await saveState((cur) => ({
-        ...cur,
-        lastSyncStatus: "error",
-        lastSyncError: msg,
-      }));
+      await saveState(
+        (cur) => ({
+          ...cur,
+          lastSyncStatus: "error",
+          lastSyncError: msg,
+        }),
+        tenant,
+      );
       throw err;
     }
   })().finally(() => {
-    activeSyncPromise = null;
+    activeSyncPromises.delete(tenant);
   });
 
-  return activeSyncPromise;
+  activeSyncPromises.set(tenant, promise);
+  return promise;
 }

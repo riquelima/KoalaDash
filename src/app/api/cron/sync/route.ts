@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { shouldSkipAutoPoll, syncGmail } from "@/lib/server/gmail-sync";
-import { loadOAuthTokens, loadState } from "@/lib/server/store";
+import {
+  listConnectedTenants,
+  loadOAuthTokens,
+  loadState,
+} from "@/lib/server/store";
 
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
@@ -8,22 +12,35 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const tokens = await loadOAuthTokens();
-  if (!tokens?.refreshToken) {
+  const tenants = await listConnectedTenants();
+  if (tenants.length === 0) {
     return NextResponse.json({ ok: true, skipped: "gmail_not_connected" });
   }
 
-  const state = await loadState();
-  if (shouldSkipAutoPoll(state)) {
-    return NextResponse.json({ ok: true, skipped: "recent_sync" });
+  const results: Array<Record<string, unknown>> = [];
+  for (const tenant of tenants) {
+    const tokens = await loadOAuthTokens(tenant);
+    if (!tokens?.refreshToken) {
+      results.push({ tenant, skipped: "no_token" });
+      continue;
+    }
+
+    const state = await loadState(tenant);
+    if (shouldSkipAutoPoll(state, Date.now(), tenant)) {
+      results.push({ tenant, skipped: "recent_sync" });
+      continue;
+    }
+
+    try {
+      const needsFull = !state.lastFullSyncAt;
+      const res = await syncGmail({ full: needsFull }, tenant);
+      results.push({ tenant, ok: true, ...res });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "sync_failed";
+      results.push({ tenant, ok: false, error: msg });
+    }
   }
 
-  try {
-    const needsFull = !state.lastFullSyncAt;
-    const res = await syncGmail({ full: needsFull });
-    return NextResponse.json({ ok: true, ...res });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "sync_failed";
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
-  }
+  const failed = results.some((r) => r.ok === false);
+  return NextResponse.json({ ok: !failed, results }, { status: failed ? 500 : 200 });
 }

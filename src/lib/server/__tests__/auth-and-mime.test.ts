@@ -36,10 +36,14 @@ describe("server auth and mime helpers", () => {
     expect(verifyAdminCredentials("admin@koaladash.app", "admin123", env)).toEqual({
       email: "admin@koaladash.app",
       role: "admin",
+      tenant: "default",
+      provider: "password",
     });
     expect(verifyAdminCredentials("ADMIN@KOALADASH.APP", "admin123", env)).toEqual({
       email: "admin@koaladash.app",
       role: "admin",
+      tenant: "default",
+      provider: "password",
     });
     expect(verifyAdminCredentials("admin@koaladash.app", "wrong", env)).toBeNull();
     expect(verifyAdminCredentials("outra@pessoa.com", "admin123", env)).toBeNull();
@@ -116,15 +120,16 @@ describe("server auth and mime helpers", () => {
   });
 
   it("creates and verifies signed OAuth state tokens for iOS PWA callback continuity", () => {
-    const state = createOAuthStateToken("admin@koaladash.app", "test-secret-key", 60_000);
+    const state = createOAuthStateToken("admin@koaladash.app", "connect", "test-secret-key", 60_000);
     expect(verifyOAuthStateToken(state, "test-secret-key")).toEqual({
       email: "admin@koaladash.app",
       role: "admin",
+      mode: "connect",
     });
     expect(verifyOAuthStateToken(`${state.slice(0, -3)}abc`, "test-secret-key")).toBeNull();
     expect(verifyOAuthStateToken(state, "wrong-secret")).toBeNull();
 
-    const expired = createOAuthStateToken("admin@koaladash.app", "test-secret-key", -10);
+    const expired = createOAuthStateToken("admin@koaladash.app", "connect", "test-secret-key", -10);
     expect(verifyOAuthStateToken(expired, "test-secret-key")).toBeNull();
   });
 

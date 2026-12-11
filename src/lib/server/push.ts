@@ -115,12 +115,13 @@ async function sendPushWithRetry(
 
 export async function dispatchPushNotifications(
   payloads: PushNotificationPayload[],
+  tenant?: string,
 ): Promise<{ sent: number; failed: number; totalTargets: number }> {
   if (payloads.length === 0 || !ensureVapidConfigured()) {
     return { sent: 0, failed: 0, totalTargets: 0 };
   }
 
-  const baseSubscriptions = await loadPushSubscriptions();
+  const baseSubscriptions = await loadPushSubscriptions(tenant);
   if (baseSubscriptions.length === 0) {
     return { sent: 0, failed: 0, totalTargets: 0 };
   }

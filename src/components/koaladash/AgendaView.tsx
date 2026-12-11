@@ -43,6 +43,7 @@ import type {
 } from "@/lib/koaladash/types";
 import { BOOKING_KOALA_ADMIN_URL } from "@/lib/brand";
 import { useI18n } from "@/lib/i18n";
+import { NoBookingDataState } from "./NoBookingDataState";
 import {
   EmptyCard,
   GlassHero,
@@ -69,6 +70,9 @@ interface AgendaViewProps {
     key: string,
     status: "pending" | "confirmed" | "cancelled",
   ) => Promise<void>;
+  onRetrySync?: () => void | Promise<void>;
+  syncing?: boolean;
+  hasMessages?: boolean;
 }
 
 const CONFIRMATION_OPTIONS = [
@@ -135,6 +139,9 @@ export function AgendaView({
   onSaveManualPay,
   onToggleHide,
   onSetConfirmation,
+  onRetrySync,
+  syncing = false,
+  hasMessages = true,
 }: AgendaViewProps) {
   const { t } = useI18n();
   const isAdmin = role === "admin";
@@ -150,6 +157,7 @@ export function AgendaView({
   const today = etParts(nowMs);
   const isToday = selectedDay === today.key;
   const dayParts = parseDayKey(selectedDay);
+  const showNoData = gmailConnected && !hasMessages;
   const dayTitle = `${isToday ? t("Hoje") : t(weekdayShort(dayParts)).replace(/^./, (c) => c.toUpperCase())} · ${String(dayParts.d).padStart(2, "0")} ${t(MONTHS_SHORT[dayParts.m - 1])}`;
 
   const { visibleRows, goneRows, statusCounts } = useMemo(() => {
@@ -305,7 +313,9 @@ export function AgendaView({
 
       {/* Cleaning cards */}
       <div key={selectedDay} className="kd-screen-enter flex flex-col gap-3">
-        {!visibleRows.length ? (
+        {showNoData ? (
+          <NoBookingDataState onRetry={onRetrySync} retrying={syncing} />
+        ) : !visibleRows.length ? (
           <EmptyCard>
             {gmailConnected
               ? t("Nenhuma limpeza confirmada para este dia.")

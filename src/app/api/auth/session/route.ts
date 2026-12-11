@@ -14,7 +14,9 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     authenticated: Boolean(session),
-    user: session ? { email: session.email, role: session.role } : null,
+    user: session
+      ? { email: session.email, role: session.role, tenant: session.tenant }
+      : null,
     oauthConfigured: oauth.configured,
     oauthRedirectUri: oauth.redirectUri,
   });

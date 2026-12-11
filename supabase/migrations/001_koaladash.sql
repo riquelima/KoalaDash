@@ -1,5 +1,7 @@
 -- KoalaDash Supabase Schema (with Row Level Security enabled)
 -- Run this migration if provisioning on Supabase in production.
+-- Every Google account owns one workspace: `id` is the workspace key
+-- (the Google e-mail, or 'default' for the legacy password admin).
 
 CREATE TABLE IF NOT EXISTS public.kd_state (
   id TEXT PRIMARY KEY DEFAULT 'default',
@@ -14,11 +16,13 @@ CREATE TABLE IF NOT EXISTS public.kd_state (
   recurring JSONB NOT NULL DEFAULT '[]'::jsonb,
   paid_manual JSONB NOT NULL DEFAULT '{}'::jsonb,
   hidden_bookings JSONB NOT NULL DEFAULT '{}'::jsonb,
+  confirmations JSONB NOT NULL DEFAULT '{}'::jsonb,
+  commission_pct NUMERIC NOT NULL DEFAULT 50,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS public.kd_oauth_tokens (
-  id TEXT PRIMARY KEY DEFAULT 'gmail_primary',
+  id TEXT PRIMARY KEY,
   provider TEXT NOT NULL DEFAULT 'google',
   email TEXT,
   client_id TEXT,

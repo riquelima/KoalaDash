@@ -18,9 +18,22 @@ export interface OAuthTokenRecord {
   updatedAt: number;
 }
 
+/** Legacy password workspace. Google accounts get their own tenant each. */
+export const DEFAULT_TENANT = "default";
+
+export function normalizeTenant(tenant?: string | null): string {
+  const value = String(tenant || "").trim().toLowerCase();
+  return value || DEFAULT_TENANT;
+}
+
+interface LegacyDiskPayload {
+  state?: KoalaDashPersistedState;
+  oauthTokens?: OAuthTokenRecord | null;
+}
+
 interface LocalDiskPayload {
-  state: KoalaDashPersistedState;
-  oauthTokens: OAuthTokenRecord | null;
+  states: Record<string, KoalaDashPersistedState>;
+  oauthByTenant: Record<string, OAuthTokenRecord>;
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
   users?: Record<string, ManagedUser>;
 }
@@ -109,20 +122,21 @@ async function supabaseFetch<T>(
 async function readDisk(): Promise<LocalDiskPayload> {
   try {
     const raw = await fs.readFile(DATA_FILE, "utf8");
-    const parsed = JSON.parse(raw) as Partial<LocalDiskPayload>;
+    const parsed = JSON.parse(raw) as Partial<LocalDiskPayload> & LegacyDiskPayload;
+    const states =
+      parsed.states ??
+      (parsed.state ? { [DEFAULT_TENANT]: { ...createInitialState(), ...parsed.state } } : {});
+    const oauthByTenant =
+      parsed.oauthByTenant ??
+      (parsed.oauthTokens ? { [DEFAULT_TENANT]: parsed.oauthTokens } : {});
     return {
-      state: { ...createInitialState(), ...(parsed.state || {}) },
-      oauthTokens: parsed.oauthTokens || null,
+      states,
+      oauthByTenant,
       pushSubscriptions: parsed.pushSubscriptions || {},
       users: parsed.users || {},
     };
   } catch {
-    return {
-      state: createInitialState(),
-      oauthTokens: null,
-      pushSubscriptions: {},
-      users: {},
-    };
+    return { states: {}, oauthByTenant: {}, pushSubscriptions: {}, users: {} };
   }
 }
 
@@ -133,13 +147,13 @@ async function writeDisk(payload: LocalDiskPayload): Promise<void> {
   await fs.rename(tmpFile, DATA_FILE);
 }
 
-async function readSupabaseStateRow(supa: {
-  url: string;
-  key: string;
-}): Promise<KoalaDashPersistedState | null> {
+async function readSupabaseStateRow(
+  supa: { url: string; key: string },
+  tenant: string,
+): Promise<KoalaDashPersistedState | null> {
   const rows = await supabaseFetch<Array<Record<string, unknown>>>(
     supa,
-    "kd_state?id=eq.default&limit=1",
+    `kd_state?id=eq.${encodeURIComponent(tenant)}&limit=1`,
   );
   const row = rows?.[0];
   if (!row) return null;
@@ -164,11 +178,14 @@ async function readSupabaseStateRow(supa: {
       (row.hidden_bookings as KoalaDashPersistedState["hiddenBookings"]) || {},
     confirmations:
       (row.confirmations as KoalaDashPersistedState["confirmations"]) || {},
+    commissionPct:
+      row.commission_pct != null ? Number(row.commission_pct) : 50,
   };
 }
 
 async function writeSupabaseStateRow(
   supa: { url: string; key: string },
+  tenant: string,
   finalState: KoalaDashPersistedState,
 ): Promise<void> {
   await supabaseFetch(supa, "kd_state", {
@@ -177,7 +194,7 @@ async function writeSupabaseStateRow(
       Prefer: "resolution=merge-duplicates",
     },
     body: JSON.stringify({
-      id: "default",
+      id: tenant,
       gmail_connected: finalState.gmailConnected,
       gmail_email: finalState.gmailEmail,
       last_sync_at: finalState.lastSyncAt
@@ -194,38 +211,45 @@ async function writeSupabaseStateRow(
       paid_manual: finalState.paidManual,
       hidden_bookings: finalState.hiddenBookings,
       confirmations: finalState.confirmations,
+      commission_pct: finalState.commissionPct ?? 50,
       updated_at: new Date().toISOString(),
     }),
   });
 }
 
-export async function loadState(): Promise<KoalaDashPersistedState> {
+export async function loadState(
+  tenantInput?: string,
+): Promise<KoalaDashPersistedState> {
+  const tenant = normalizeTenant(tenantInput);
   const supa = getSupabaseConfig();
   if (supa) {
-    const existing = await readSupabaseStateRow(supa);
+    const existing = await readSupabaseStateRow(supa, tenant);
     if (existing) return existing;
 
     return enqueueLocked(async () => {
-      const doubleChecked = await readSupabaseStateRow(supa);
+      const doubleChecked = await readSupabaseStateRow(supa, tenant);
       if (doubleChecked) return doubleChecked;
       const initial = createInitialState();
-      await writeSupabaseStateRow(supa, initial);
+      await writeSupabaseStateRow(supa, tenant, initial);
       return initial;
     });
   }
 
   const disk = await readDisk();
-  return disk.state;
+  const stored = disk.states[tenant];
+  return stored ? { ...createInitialState(), ...stored } : createInitialState();
 }
 
 export async function saveState(
   updater: (current: KoalaDashPersistedState) => KoalaDashPersistedState,
+  tenantInput?: string,
 ): Promise<KoalaDashPersistedState> {
+  const tenant = normalizeTenant(tenantInput);
   return enqueueLocked(async () => {
     const supa = getSupabaseConfig();
     const current = supa
-      ? ((await readSupabaseStateRow(supa)) ?? createInitialState())
-      : (await readDisk()).state;
+      ? ((await readSupabaseStateRow(supa, tenant)) ?? createInitialState())
+      : ((await readDisk()).states[tenant] ?? createInitialState());
     const updated = updater(current);
     const cutoff = Date.now() - 50 * 86_400_000;
     const prunedMessages: KoalaDashPersistedState["messages"] = {};
@@ -241,28 +265,50 @@ export async function saveState(
     };
 
     if (supa) {
-      await writeSupabaseStateRow(supa, finalState);
+      await writeSupabaseStateRow(supa, tenant, finalState);
       if (finalState.lastSyncStatus !== "syncing") {
-        emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
+        emitRealtimeEvent(tenant, "state_updated", finalState.lastSyncStatus);
       }
       return finalState;
     }
 
     const disk = await readDisk();
-    await writeDisk({ ...disk, state: finalState });
+    await writeDisk({
+      ...disk,
+      states: { ...disk.states, [tenant]: finalState },
+    });
     if (finalState.lastSyncStatus !== "syncing") {
-      emitRealtimeEvent("state_updated", finalState.lastSyncStatus);
+      emitRealtimeEvent(tenant, "state_updated", finalState.lastSyncStatus);
     }
     return finalState;
   });
 }
 
-export async function loadOAuthTokens(): Promise<OAuthTokenRecord | null> {
+/** Tenants that have a Gmail connection, used by the cron sync. */
+export async function listConnectedTenants(): Promise<string[]> {
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<{ id: string }>>(
+      supa,
+      "kd_state?select=id&gmail_connected=eq.true",
+    );
+    return (rows || []).map((r) => String(r.id));
+  }
+  const disk = await readDisk();
+  return Object.entries(disk.states)
+    .filter(([, state]) => state.gmailConnected)
+    .map(([tenant]) => tenant);
+}
+
+export async function loadOAuthTokens(
+  tenantInput?: string,
+): Promise<OAuthTokenRecord | null> {
+  const tenant = normalizeTenant(tenantInput);
   const supa = getSupabaseConfig();
   if (supa) {
     const rows = await supabaseFetch<Array<Record<string, unknown>>>(
       supa,
-      "kd_oauth_tokens?id=eq.gmail_primary&limit=1",
+      `kd_oauth_tokens?id=eq.${encodeURIComponent(tenant)}&limit=1`,
     );
     const row = rows?.[0];
     if (row && row.refresh_token) {
@@ -278,29 +324,37 @@ export async function loadOAuthTokens(): Promise<OAuthTokenRecord | null> {
     }
   } else {
     const disk = await readDisk();
-    if (disk.oauthTokens?.refreshToken) {
-      return disk.oauthTokens;
+    const record = disk.oauthByTenant[tenant];
+    if (record?.refreshToken) {
+      return record;
     }
   }
 
-  const envRefresh = process.env.GOOGLE_REFRESH_TOKEN?.trim();
-  const envClientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  if (envRefresh && envClientId) {
-    return {
-      email: null,
-      clientId: envClientId,
-      refreshToken: envRefresh,
-      accessToken: null,
-      expiresAt: null,
-      scope: "https://www.googleapis.com/auth/gmail.readonly",
-      updatedAt: Date.now(),
-    };
+  // Legacy single-account fallback from the environment.
+  if (tenant === DEFAULT_TENANT) {
+    const envRefresh = process.env.GOOGLE_REFRESH_TOKEN?.trim();
+    const envClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (envRefresh && envClientId) {
+      return {
+        email: null,
+        clientId: envClientId,
+        refreshToken: envRefresh,
+        accessToken: null,
+        expiresAt: null,
+        scope: "https://www.googleapis.com/auth/gmail.readonly",
+        updatedAt: Date.now(),
+      };
+    }
   }
 
   return null;
 }
 
-export async function saveOAuthTokens(record: OAuthTokenRecord): Promise<void> {
+export async function saveOAuthTokens(
+  record: OAuthTokenRecord,
+  tenantInput?: string,
+): Promise<void> {
+  const tenant = normalizeTenant(tenantInput);
   return enqueueLocked(async () => {
     const supa = getSupabaseConfig();
     if (supa) {
@@ -308,7 +362,7 @@ export async function saveOAuthTokens(record: OAuthTokenRecord): Promise<void> {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates" },
         body: JSON.stringify({
-          id: "gmail_primary",
+          id: tenant,
           provider: "google",
           email: record.email,
           client_id: record.clientId,
@@ -323,48 +377,68 @@ export async function saveOAuthTokens(record: OAuthTokenRecord): Promise<void> {
     }
 
     const disk = await readDisk();
-    await writeDisk({ ...disk, oauthTokens: record });
+    await writeDisk({
+      ...disk,
+      oauthByTenant: { ...disk.oauthByTenant, [tenant]: record },
+    });
   });
 }
 
-export async function clearOAuthTokens(): Promise<void> {
+export async function clearOAuthTokens(tenantInput?: string): Promise<void> {
+  const tenant = normalizeTenant(tenantInput);
   return enqueueLocked(async () => {
     const supa = getSupabaseConfig();
     if (supa) {
-      await supabaseFetch(supa, "kd_oauth_tokens?id=eq.gmail_primary", {
-        method: "DELETE",
-      });
+      await supabaseFetch(
+        supa,
+        `kd_oauth_tokens?id=eq.${encodeURIComponent(tenant)}`,
+        {
+          method: "DELETE",
+        },
+      );
     } else {
       const disk = await readDisk();
-      await writeDisk({ ...disk, oauthTokens: null });
+      const nextTokens = { ...disk.oauthByTenant };
+      delete nextTokens[tenant];
+      await writeDisk({ ...disk, oauthByTenant: nextTokens });
     }
   });
 }
 
-export async function loadPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
+export async function loadPushSubscriptions(
+  tenantInput?: string,
+): Promise<PushSubscriptionRecord[]> {
+  const tenant = tenantInput ? normalizeTenant(tenantInput) : null;
   const supa = getSupabaseConfig();
   if (supa) {
     const rows = await supabaseFetch<Array<Record<string, unknown>>>(
       supa,
-      "kd_push_subscriptions?select=*",
+      tenant
+        ? `kd_push_subscriptions?tenant=eq.${encodeURIComponent(tenant)}&select=*`
+        : "kd_push_subscriptions?select=*",
     );
     return (rows || []).map((r) => ({
       endpoint: String(r.endpoint),
       subscription: r.subscription as PushSubscriptionRecord["subscription"],
       userEmail: String(r.user_email || ""),
       userRole: (r.user_role === "admin" ? "admin" : "team") as "admin" | "team",
+      tenant: r.tenant ? String(r.tenant) : DEFAULT_TENANT,
       userAgent: r.user_agent ? String(r.user_agent) : undefined,
       updatedAt: r.updated_at ? Date.parse(String(r.updated_at)) : Date.now(),
     }));
   }
 
   const disk = await readDisk();
-  return Object.values(disk.pushSubscriptions || {});
+  const all = Object.values(disk.pushSubscriptions || {});
+  return tenant
+    ? all.filter((s) => normalizeTenant(s.tenant) === tenant)
+    : all;
 }
 
 export async function savePushSubscription(
   record: PushSubscriptionRecord,
 ): Promise<void> {
+  const tenant = normalizeTenant(record.tenant);
   return enqueueLocked(async () => {
     const supa = getSupabaseConfig();
     if (supa) {
@@ -376,6 +450,7 @@ export async function savePushSubscription(
           subscription: record.subscription,
           user_email: record.userEmail,
           user_role: record.userRole,
+          tenant,
           user_agent: record.userAgent || null,
           updated_at: new Date(record.updatedAt).toISOString(),
         }),
@@ -384,7 +459,10 @@ export async function savePushSubscription(
     }
 
     const disk = await readDisk();
-    const nextSubs = { ...(disk.pushSubscriptions || {}), [record.endpoint]: record };
+    const nextSubs = {
+      ...(disk.pushSubscriptions || {}),
+      [record.endpoint]: { ...record, tenant },
+    };
     await writeDisk({ ...disk, pushSubscriptions: nextSubs });
   });
 }
@@ -408,26 +486,38 @@ export async function deletePushSubscription(endpoint: string): Promise<void> {
   });
 }
 
-export async function loadManagedUsers(): Promise<ManagedUser[]> {
+export async function loadManagedUsers(
+  tenantInput?: string,
+): Promise<ManagedUser[]> {
+  const tenant = tenantInput ? normalizeTenant(tenantInput) : null;
   const supa = getSupabaseConfig();
   if (supa) {
     const rows = await supabaseFetch<Array<Record<string, unknown>>>(
       supa,
-      "kd_users?select=*&order=created_at.asc",
+      tenant
+        ? `kd_users?select=*&tenant=eq.${encodeURIComponent(tenant)}&order=created_at.asc`
+        : "kd_users?select=*&order=created_at.asc",
     );
     return (rows || []).map((r) => ({
       email: String(r.email || "").toLowerCase(),
       passwordHash: String(r.password_hash || ""),
       role: r.role === "admin" ? "admin" : "team",
       createdAt: r.created_at ? Date.parse(String(r.created_at)) : Date.now(),
+      tenant: r.tenant ? String(r.tenant) : DEFAULT_TENANT,
     }));
   }
 
   const disk = await readDisk();
-  return Object.values(disk.users || {}).sort((a, b) => a.createdAt - b.createdAt);
+  const all = Object.values(disk.users || {}).sort(
+    (a, b) => a.createdAt - b.createdAt,
+  );
+  return tenant
+    ? all.filter((u) => normalizeTenant(u.tenant) === tenant)
+    : all;
 }
 
 export async function saveManagedUser(user: ManagedUser): Promise<void> {
+  const tenant = normalizeTenant(user.tenant);
   return enqueueLocked(async () => {
     const supa = getSupabaseConfig();
     if (supa) {
@@ -438,6 +528,7 @@ export async function saveManagedUser(user: ManagedUser): Promise<void> {
           email: user.email,
           password_hash: user.passwordHash,
           role: user.role,
+          tenant,
           created_at: new Date(user.createdAt).toISOString(),
         }),
       });
@@ -447,7 +538,10 @@ export async function saveManagedUser(user: ManagedUser): Promise<void> {
     const disk = await readDisk();
     await writeDisk({
       ...disk,
-      users: { ...(disk.users || {}), [user.email]: user },
+      users: {
+        ...(disk.users || {}),
+        [user.email]: { ...user, tenant },
+      },
     });
   });
 }

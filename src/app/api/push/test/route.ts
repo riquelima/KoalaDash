@@ -16,7 +16,8 @@ export async function POST() {
     tag: `kd-test-${Date.now()}`,
   };
 
-  emitRealtimeEvent("alert", payload.title);
-  const res = await dispatchPushNotifications([payload]);
+  const tenant = session.tenant || "default";
+  emitRealtimeEvent(tenant, "alert", payload.title);
+  const res = await dispatchPushNotifications([payload], tenant);
   return NextResponse.json({ ok: true, ...res });
 }

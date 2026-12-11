@@ -8,6 +8,6 @@ export async function POST() {
     return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
   }
 
-  await disconnectGmail();
+  await disconnectGmail(session.tenant || "default");
   return NextResponse.json({ ok: true });
 }

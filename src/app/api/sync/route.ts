@@ -17,9 +17,10 @@ export async function POST(request: Request) {
   }
 
   try {
+    const tenant = session.tenant || "default";
     const body = (await request.json().catch(() => ({}))) as { full?: boolean };
-    const res = await syncGmail({ full: Boolean(body.full) });
-    const state = await loadState();
+    const res = await syncGmail({ full: Boolean(body.full) }, tenant);
+    const state = await loadState(tenant);
     const built = buildSchedule(state.messages, state.recurring, Date.now());
 
     return NextResponse.json({

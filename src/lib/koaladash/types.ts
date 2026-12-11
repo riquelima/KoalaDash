@@ -224,6 +224,7 @@ export interface ManagedUser {
   passwordHash: string;
   role: "admin" | "team";
   createdAt: number;
+  tenant?: string;
 }
 
 export interface ManagedUserPublic {
@@ -260,6 +261,10 @@ export interface KoalaDashPersistedState {
 export interface UserSession {
   email: string;
   role: "admin" | "team";
+  /** Workspace this session belongs to. Google accounts own one workspace each. */
+  tenant?: string;
+  /** How the session was created. Missing means the legacy password login. */
+  provider?: "password" | "google";
   exp: number;
 }
 
@@ -277,6 +282,7 @@ export interface PushSubscriptionRecord {
   subscription: WebPushSubscriptionJSON;
   userEmail: string;
   userRole: "admin" | "team";
+  tenant?: string;
   userAgent?: string;
   updatedAt: number;
 }

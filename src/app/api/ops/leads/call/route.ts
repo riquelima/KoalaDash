@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const state = await loadState();
+  const state = await loadState(session.tenant || "default");
   const leads = ids
     .map((id) => state.messages[id])
     .filter((msg) => msg && msg.k === "lead" && msg.ph);
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
         messages[id] = { ...messages[id], call: { status: "queued", at } };
       }
       return { ...cur, messages };
-    });
+    }, session.tenant || "default");
   }
 
   return NextResponse.json({

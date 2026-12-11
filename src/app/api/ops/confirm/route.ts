@@ -38,7 +38,7 @@ export async function POST(request: Request) {
         };
       }
       return { ...cur, confirmations: next };
-    });
+    }, session.tenant || "default");
 
     return NextResponse.json({
       ok: true,

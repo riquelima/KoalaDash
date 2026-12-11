@@ -63,13 +63,14 @@ interface LiveToastItem {
 }
 
 interface LivePayload {
-  user: { email: string; role: "admin" | "team" };
+  user: { email: string; role: "admin" | "team"; tenant?: string };
   gmailConnected: boolean;
   gmailEmail: string | null;
   lastSyncAt: number | null;
   lastFullSyncAt: number | null;
   lastSyncStatus: "idle" | "syncing" | "ok" | "error";
   lastSyncError: string | null;
+  messageCount?: number;
   oauthConfigured: boolean;
   oauthRedirectUri: string;
   storageMode: "supabase" | "local";
@@ -433,6 +434,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     // 2. Supabase Realtime WebSocket subscription (works across Vercel serverless instances)
     const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supaAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const tenant = data?.user.tenant;
     const supaClient =
       supaUrl && supaAnon ? createClient(supaUrl, supaAnon) : null;
     const supaChannel = supaClient
@@ -440,7 +442,12 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
           .channel("kd-sync-realtime")
           .on(
             "postgres_changes",
-            { event: "*", schema: "public", table: "kd_sync_events" },
+            {
+              event: "*",
+              schema: "public",
+              table: "kd_sync_events",
+              ...(tenant ? { filter: `id=eq.${tenant}` } : {}),
+            },
             () => {
               void fetchLive(false);
             },
@@ -517,7 +524,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [sessionEmail, sessionRole, data?.gmailConnected, syncing, fetchLive, pushToast]);
+  }, [sessionEmail, sessionRole, data?.gmailConnected, data?.user.tenant, syncing, fetchLive, pushToast]);
 
   const todayParts = etParts(nowMs);
 
@@ -1023,6 +1030,9 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
                           onSaveManualPay={handleSaveManualPay}
                           onToggleHide={handleToggleHide}
                           onSetConfirmation={handleSetConfirmation}
+                          onRetrySync={() => triggerSync(true)}
+                          syncing={syncing}
+                          hasMessages={(data.messageCount ?? 0) > 0}
                         />
                       ) : null}
 

@@ -21,6 +21,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    const tenant = session.tenant || "default";
     const body = (await request.json()) as {
       title?: string;
       message?: string;
@@ -58,9 +59,9 @@ export async function POST(request: Request) {
         ...cur.messages,
         [noticeId]: noticeMsg,
       },
-    }));
+    }), tenant);
 
-    emitRealtimeEvent("alert", title);
+    emitRealtimeEvent(tenant, "alert", title);
 
     const [pushRes, whatsappRes] = await Promise.all([
       dispatchPushNotifications([
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
           url: "/?tab=alertas",
           tag: noticeId,
         },
-      ]),
+      ], tenant),
       sendWhatsAppGroupMessage({ title, message }),
     ]);
 

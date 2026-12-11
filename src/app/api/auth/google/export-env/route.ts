@@ -8,7 +8,7 @@ export async function POST() {
     return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
   }
 
-  const tokens = await loadOAuthTokens();
+  const tokens = await loadOAuthTokens(session.tenant || "default");
   if (!tokens?.refreshToken) {
     return NextResponse.json(
       { error: "Nenhum Refresh Token salvo ainda." },

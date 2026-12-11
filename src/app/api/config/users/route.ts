@@ -16,20 +16,23 @@ function toPublic(users: Awaited<ReturnType<typeof loadManagedUsers>>): ManagedU
   return users.map((u) => ({ email: u.email, role: u.role, createdAt: u.createdAt }));
 }
 
-async function requireAdmin(): Promise<boolean> {
+async function requireAdminTenant(): Promise<string | null> {
   const session = await getServerSession();
-  return Boolean(session && session.role === "admin");
+  if (!session || session.role !== "admin") return null;
+  return session.tenant || "default";
 }
 
 export async function GET() {
-  if (!(await requireAdmin())) {
+  const tenant = await requireAdminTenant();
+  if (!tenant) {
     return NextResponse.json({ error: "Acesso restrito ao admin." }, { status: 403 });
   }
-  return NextResponse.json({ users: toPublic(await loadManagedUsers()) });
+  return NextResponse.json({ users: toPublic(await loadManagedUsers(tenant)) });
 }
 
 export async function POST(request: Request) {
-  if (!(await requireAdmin())) {
+  const tenant = await requireAdminTenant();
+  if (!tenant) {
     return NextResponse.json({ error: "Acesso restrito ao admin." }, { status: 403 });
   }
 
@@ -71,14 +74,19 @@ export async function POST(request: Request) {
     // Created accounts are team accounts: only the configured ADMIN_EMAIL may
     // access the Gmail integration.
     role: "team",
+    tenant,
     createdAt: Date.now(),
   });
 
-  return NextResponse.json({ ok: true, users: toPublic(await loadManagedUsers()) });
+  return NextResponse.json({
+    ok: true,
+    users: toPublic(await loadManagedUsers(tenant)),
+  });
 }
 
 export async function DELETE(request: Request) {
-  if (!(await requireAdmin())) {
+  const tenant = await requireAdminTenant();
+  if (!tenant) {
     return NextResponse.json({ error: "Acesso restrito ao admin." }, { status: 403 });
   }
 
@@ -92,12 +100,23 @@ export async function DELETE(request: Request) {
     );
   }
 
+  const tenantUsers = await loadManagedUsers(tenant);
+  if (!tenantUsers.some((u) => u.email === email)) {
+    return NextResponse.json(
+      { error: "Usuário não encontrado neste painel." },
+      { status: 404 },
+    );
+  }
+
   await deleteManagedUser(email);
-  const subs = await loadPushSubscriptions();
+  const subs = await loadPushSubscriptions(tenant);
   await Promise.all(
     subs
       .filter((s) => s.userEmail.toLowerCase() === email)
       .map((s) => deletePushSubscription(s.endpoint)),
   );
-  return NextResponse.json({ ok: true, users: toPublic(await loadManagedUsers()) });
+  return NextResponse.json({
+    ok: true,
+    users: toPublic(await loadManagedUsers(tenant)),
+  });
 }

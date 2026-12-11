@@ -21,7 +21,7 @@ export async function POST(request: Request) {
       updated.commissionPct = Math.max(10, Math.min(90, Math.round(body.commissionPct)));
     }
     return updated;
-  });
+  }, session.tenant || "default");
 
   return NextResponse.json({
     ok: true,

@@ -17,7 +17,10 @@ export async function POST(request: Request) {
       if (name && team) cleanMap[name] = team;
     }
 
-    const updated = await saveState((cur) => ({ ...cur, teams: cleanMap }));
+    const updated = await saveState(
+      (cur) => ({ ...cur, teams: cleanMap }),
+      session.tenant || "default",
+    );
     return NextResponse.json({ ok: true, teams: updated.teams });
   } catch {
     return NextResponse.json({ error: "Erro ao salvar equipes." }, { status: 400 });

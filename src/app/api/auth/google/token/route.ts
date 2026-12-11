@@ -9,9 +9,10 @@ export async function POST(request: Request) {
   }
 
   try {
+    const tenant = session.tenant || "default";
     const body = (await request.json()) as { refreshToken?: string };
-    const tokenRecord = await saveManualRefreshToken(body.refreshToken || "");
-    const syncResult = await syncGmail({ full: true });
+    const tokenRecord = await saveManualRefreshToken(body.refreshToken || "", tenant);
+    const syncResult = await syncGmail({ full: true }, tenant);
     return NextResponse.json({
       ok: true,
       email: tokenRecord.email,

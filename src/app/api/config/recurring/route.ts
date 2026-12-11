@@ -35,7 +35,10 @@ export async function POST(request: Request) {
         sv: r.sv?.trim() || undefined,
       }));
 
-    const updated = await saveState((cur) => ({ ...cur, recurring: items }));
+    const updated = await saveState(
+      (cur) => ({ ...cur, recurring: items }),
+      session.tenant || "default",
+    );
     return NextResponse.json({ ok: true, recurring: updated.recurring });
   } catch {
     return NextResponse.json({ error: "Erro ao salvar recorrentes." }, { status: 400 });

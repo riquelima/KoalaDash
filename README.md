@@ -14,6 +14,14 @@ cleaners, os pagamentos e os alertas em tempo real.
 - Caixa financeiro com o que entrou, o que está pendente e o que foi pago.
 - Notificações push (inclusive no iPhone instalado na Tela de Início).
 
+## Contas
+
+- **Login com Google (Gmail)**: cada conta Google cria o próprio painel isolado e
+  já conecta o Gmail dela na mesma autorização. É o fluxo de "Criar conta" da tela
+  de login. Todos os dados (agenda, pagamentos, tokens) ficam separados por conta.
+- **Login por e-mail e senha**: continua disponível para o administrador
+  (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) e para usuários de equipe criados por ele.
+
 ## Desenvolvimento local
 
 ```bash

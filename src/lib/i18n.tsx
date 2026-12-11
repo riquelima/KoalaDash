@@ -39,6 +39,15 @@ const en: Record<string, string> = {
   "Entre com o e-mail e a senha cadastrados pelo administrador.":
     "Use the email and password created by the administrator.",
   "KoalaDash · Painel de operações": "KoalaDash · Operations dashboard",
+  "Criar conta": "Create account",
+  "Entre com o Gmail para conectar seus dados do Booking Koala.":
+    "Sign in with Gmail to connect your Booking Koala data.",
+  "Continuar com Google": "Continue with Google",
+  "Criar conta com Gmail": "Create account with Gmail",
+  "ou entre com e-mail e senha": "or sign in with email and password",
+  "Já tenho conta · Entrar": "I already have an account · Sign in",
+  "Sua conta é criada com o Gmail. No primeiro acesso você autoriza a leitura dos e-mails do Booking Koala.":
+    "Your account is created with Gmail. On first access you authorize reading Booking Koala emails.",
   // Splash
   "Autenticando painel KoalaDash…": "Signing in to KoalaDash…",
   "Conectando agenda, cleaners e alertas…": "Connecting schedule, cleaners and alerts…",
@@ -357,6 +366,13 @@ const en: Record<string, string> = {
   "Tentar de novo": "Try again",
   "Voltar para Configurações": "Back to Settings",
   "Usuários cadastrados": "Registered users",
+  // No Booking Koala data state
+  "Nenhum dado do Booking Koala foi encontrado.":
+    "No Booking Koala data was found.",
+  "Confira se a conta certa do Gmail está conectada e tente sincronizar de novo.":
+    "Check that the right Gmail account is connected and try syncing again.",
+  "Buscando…": "Searching…",
+  "Tentar novamente": "Try again",
 };
 const es: Record<string, string> = {
   // Login
@@ -375,6 +391,15 @@ const es: Record<string, string> = {
   "Entre com o e-mail e a senha cadastrados pelo administrador.":
     "Usa el correo y la contraseña creados por el administrador.",
   "KoalaDash · Painel de operações": "KoalaDash · Panel de operaciones",
+  "Criar conta": "Crear cuenta",
+  "Entre com o Gmail para conectar seus dados do Booking Koala.":
+    "Entra con Gmail para conectar tus datos de Booking Koala.",
+  "Continuar com Google": "Continuar con Google",
+  "Criar conta com Gmail": "Crear cuenta con Gmail",
+  "ou entre com e-mail e senha": "o entra con correo y contraseña",
+  "Já tenho conta · Entrar": "Ya tengo cuenta · Entrar",
+  "Sua conta é criada com o Gmail. No primeiro acesso você autoriza a leitura dos e-mails do Booking Koala.":
+    "Tu cuenta se crea con Gmail. En el primer acceso autorizas la lectura de los correos de Booking Koala.",
   // Splash
   "Autenticando painel KoalaDash…": "Iniciando sesión en KoalaDash…",
   "Conectando agenda, cleaners e alertas…": "Conectando agenda, cleaners y alertas…",
@@ -693,6 +718,13 @@ const es: Record<string, string> = {
   "Tentar de novo": "Intentar de nuevo",
   "Voltar para Configurações": "Volver a Configuración",
   "Usuários cadastrados": "Usuarios registrados",
+  // No Booking Koala data state
+  "Nenhum dado do Booking Koala foi encontrado.":
+    "Ningún dato de Booking Koala fue encontrado.",
+  "Confira se a conta certa do Gmail está conectada e tente sincronizar de novo.":
+    "Revisa si la cuenta correcta de Gmail está conectada e intenta sincronizar de nuevo.",
+  "Buscando…": "Buscando…",
+  "Tentar novamente": "Intentar de nuevo",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {

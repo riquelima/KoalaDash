@@ -31,7 +31,7 @@ export async function POST(request: Request) {
         delete nextPaid[key];
       }
       return { ...cur, paidManual: nextPaid };
-    });
+    }, session.tenant || "default");
 
     return NextResponse.json({ ok: true, paidManual: updated.paidManual });
   } catch {

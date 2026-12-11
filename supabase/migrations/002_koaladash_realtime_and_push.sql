@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS public.kd_push_subscriptions (
   subscription JSONB NOT NULL,
   user_email TEXT,
   user_role TEXT,
+  tenant TEXT,
   user_agent TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -40,7 +41,7 @@ SECURITY DEFINER
 AS $$
 BEGIN
   INSERT INTO public.kd_sync_events (id, revision, event_type, updated_at)
-  VALUES ('default', 1, 'state_updated', NOW())
+  VALUES (NEW.id, 1, 'state_updated', NOW())
   ON CONFLICT (id) DO UPDATE
     SET revision = public.kd_sync_events.revision + 1,
         event_type = 'state_updated',

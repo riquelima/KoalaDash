@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Eye, EyeOff, Lock, Mail } from "./fa-icons";
-import { BrandMarkIcon } from "./BrandLogo";
+import { BrandMarkIcon, GoogleLogoIcon } from "./BrandLogo";
 import { useI18n } from "@/lib/i18n";
 
 interface LoginScreenProps {
@@ -12,6 +12,7 @@ interface LoginScreenProps {
 
 export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   const { t } = useI18n();
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -74,95 +75,146 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
         <section className="w-full kd-glass-card p-6 flex flex-col gap-4">
           <header className="text-center">
             <h1 className="kd-headline text-[22px] leading-7 text-[var(--kd-ink)]">
-              KoalaDash
+              {mode === "login" ? "KoalaDash" : t("Criar conta")}
             </h1>
             <p className="kd-body-sm text-[var(--kd-muted)] mt-1">
-              {t("Central ao vivo de agenda, cleaners e pagamentos")}
+              {mode === "login"
+                ? t("Central ao vivo de agenda, cleaners e pagamentos")
+                : t("Entre com o Gmail para conectar seus dados do Booking Koala.")}
             </p>
           </header>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <label
-              htmlFor="login-email"
-              className="w-full flex flex-col gap-1"
-            >
-              <span className="kd-label-lg text-[var(--kd-muted)]">{t("E-mail")}</span>
-              <div className="relative flex items-center">
-                <Mail
-                  className="w-[18px] h-[18px] text-[#f2bd6b] absolute left-3.5 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t("seu@email.com")}
-                  className="kd-input pl-10"
-                />
-              </div>
-            </label>
+          <a
+            href="/api/auth/google/signin"
+            className="w-full min-h-[48px] rounded-full bg-white text-[#103a2f] font-bold text-sm flex items-center justify-center gap-2.5 shadow-md kd-press"
+          >
+            <GoogleLogoIcon className="w-5 h-5" />
+            {mode === "login"
+              ? t("Continuar com Google")
+              : t("Criar conta com Gmail")}
+          </a>
 
-            <label
-              htmlFor="login-pass"
-              className="w-full flex flex-col gap-1"
-            >
-              <span className="kd-label-lg text-[var(--kd-muted)]">{t("Senha")}</span>
-              <div className="relative flex items-center">
-                <Lock
-                  className="w-[18px] h-[18px] text-[#f2bd6b] absolute left-3.5 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  id="login-pass"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t("Digite sua senha")}
-                  className="kd-input pl-10 pr-12"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? t("Ocultar senha") : t("Mostrar senha")}
-                  aria-pressed={showPassword}
-                  className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--kd-muted)] hover:text-[var(--kd-ink)] absolute right-1 kd-press"
+          {mode === "login" ? (
+            <>
+              <div className="flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-[var(--kd-border)]" />
+                <span className="kd-label text-[var(--kd-muted)]">
+                  {t("ou entre com e-mail e senha")}
+                </span>
+                <span className="h-px flex-1 bg-[var(--kd-border)]" />
+              </div>
+
+              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <label
+                  htmlFor="login-email"
+                  className="w-full flex flex-col gap-1"
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-[18px] h-[18px]" aria-hidden="true" />
-                  ) : (
-                    <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
-                  )}
+                  <span className="kd-label-lg text-[var(--kd-muted)]">{t("E-mail")}</span>
+                  <div className="relative flex items-center">
+                    <Mail
+                      className="w-[18px] h-[18px] text-[#f2bd6b] absolute left-3.5 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={t("seu@email.com")}
+                      className="kd-input pl-10"
+                    />
+                  </div>
+                </label>
+
+                <label
+                  htmlFor="login-pass"
+                  className="w-full flex flex-col gap-1"
+                >
+                  <span className="kd-label-lg text-[var(--kd-muted)]">{t("Senha")}</span>
+                  <div className="relative flex items-center">
+                    <Lock
+                      className="w-[18px] h-[18px] text-[#f2bd6b] absolute left-3.5 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-pass"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t("Digite sua senha")}
+                      className="kd-input pl-10 pr-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? t("Ocultar senha") : t("Mostrar senha")}
+                      aria-pressed={showPassword}
+                      className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--kd-muted)] hover:text-[var(--kd-ink)] absolute right-1 kd-press"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-[18px] h-[18px]" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                {error ? (
+                  <p
+                    role="alert"
+                    className="text-sm text-[#ffb4ab] bg-[#93000a]/30 border border-[#ffb4ab]/30 rounded-2xl px-3.5 py-2.5"
+                  >
+                    {error}
+                  </p>
+                ) : null}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="kd-btn-primary w-full min-h-12 text-[14px] disabled:opacity-60"
+                >
+                  {loading ? t("Entrando…") : t("Entrar")}
                 </button>
-              </div>
-            </label>
+              </form>
 
-            {error ? (
-              <p
-                role="alert"
-                className="text-sm text-[#ffb4ab] bg-[#93000a]/30 border border-[#ffb4ab]/30 rounded-2xl px-3.5 py-2.5"
-              >
-                {error}
+              <p className="kd-body-sm text-[var(--kd-muted)] text-center text-pretty">
+                {t("Entre com o e-mail e a senha cadastrados pelo administrador.")}
               </p>
-            ) : null}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="kd-btn-primary w-full min-h-12 text-[14px] disabled:opacity-60"
-            >
-              {loading ? t("Entrando…") : t("Entrar")}
-            </button>
-          </form>
-
-          <p className="kd-body-sm text-[var(--kd-muted)] text-center text-pretty">
-            {t("Entre com o e-mail e a senha cadastrados pelo administrador.")}
-          </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("signup");
+                  setError(null);
+                }}
+                className="kd-label-lg text-[var(--kd-bright)] text-center min-h-[44px]"
+              >
+                {t("Criar conta")}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="kd-body-sm text-[var(--kd-muted)] text-center text-pretty">
+                {t("Sua conta é criada com o Gmail. No primeiro acesso você autoriza a leitura dos e-mails do Booking Koala.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setError(null);
+                }}
+                className="kd-label-lg text-[var(--kd-bright)] text-center min-h-[44px]"
+              >
+                {t("Já tenho conta · Entrar")}
+              </button>
+            </>
+          )}
         </section>
       </main>
 

@@ -43,11 +43,15 @@ import {
 import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 import {
   buildSupabaseHeaders,
+  listConnectedTenants,
   loadManagedUsers,
+  loadOAuthTokens,
   loadPushSubscriptions,
   loadState,
   saveManagedUser,
   saveOAuthTokens,
+  savePushSubscription,
+  saveState,
 } from "@/lib/server/store";
 
 describe("KoalaDash API routes integration", () => {
@@ -672,5 +676,117 @@ describe("KoalaDash API routes integration", () => {
     expect(unconfigured).toMatchObject({ configured: false, ok: false });
 
     await fs.rm(dataFile, { force: true });
+  });
+});
+
+describe("multi-tenant store isolation", () => {
+  const dataFile = path.join(process.cwd(), ".data", "koaladash.json");
+  const sub = {
+    endpoint: "",
+    expirationTime: null,
+    keys: { p256dh: "p", auth: "a" },
+  };
+
+  beforeEach(async () => {
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.GOOGLE_REFRESH_TOKEN;
+    await fs.rm(dataFile, { force: true });
+  });
+
+  afterEach(async () => {
+    await fs.rm(dataFile, { force: true });
+  });
+
+  it("isolates state, tokens, push subscriptions and managed users per tenant", async () => {
+    await saveState(
+      (cur) => ({ ...cur, gmailConnected: true, commissionPct: 60, gmailEmail: "a@x.com" }),
+      "a@x.com",
+    );
+    await saveState(
+      (cur) => ({ ...cur, gmailConnected: true, commissionPct: 70, gmailEmail: "b@x.com" }),
+      "b@x.com",
+    );
+    expect((await loadState("a@x.com")).commissionPct).toBe(60);
+    expect((await loadState("b@x.com")).commissionPct).toBe(70);
+    expect((await loadState("a@x.com")).gmailEmail).toBe("a@x.com");
+
+    await saveOAuthTokens(
+      {
+        email: "a@x.com",
+        clientId: "c",
+        refreshToken: "ra",
+        accessToken: null,
+        expiresAt: null,
+        scope: null,
+        updatedAt: 1,
+      },
+      "a@x.com",
+    );
+    await saveOAuthTokens(
+      {
+        email: "b@x.com",
+        clientId: "c",
+        refreshToken: "rb",
+        accessToken: null,
+        expiresAt: null,
+        scope: null,
+        updatedAt: 1,
+      },
+      "b@x.com",
+    );
+    expect((await loadOAuthTokens("a@x.com"))?.refreshToken).toBe("ra");
+    expect((await loadOAuthTokens("b@x.com"))?.refreshToken).toBe("rb");
+
+    await savePushSubscription({
+      endpoint: "https://push/a",
+      subscription: { ...sub, endpoint: "https://push/a" },
+      userEmail: "a@x.com",
+      userRole: "admin",
+      tenant: "a@x.com",
+      updatedAt: 1,
+    });
+    await savePushSubscription({
+      endpoint: "https://push/b",
+      subscription: { ...sub, endpoint: "https://push/b" },
+      userEmail: "b@x.com",
+      userRole: "admin",
+      tenant: "b@x.com",
+      updatedAt: 1,
+    });
+    expect((await loadPushSubscriptions("a@x.com")).map((s) => s.endpoint)).toEqual([
+      "https://push/a",
+    ]);
+    expect((await loadPushSubscriptions("b@x.com")).map((s) => s.endpoint)).toEqual([
+      "https://push/b",
+    ]);
+
+    await saveManagedUser({
+      email: "staff-a@x.com",
+      passwordHash: "h",
+      role: "team",
+      tenant: "a@x.com",
+      createdAt: 1,
+    });
+    await saveManagedUser({
+      email: "staff-b@x.com",
+      passwordHash: "h",
+      role: "team",
+      tenant: "b@x.com",
+      createdAt: 2,
+    });
+    expect((await loadManagedUsers("a@x.com")).map((u) => u.email)).toEqual([
+      "staff-a@x.com",
+    ]);
+    expect((await loadManagedUsers("b@x.com")).map((u) => u.email)).toEqual([
+      "staff-b@x.com",
+    ]);
+
+    expect((await listConnectedTenants()).sort()).toEqual(["a@x.com", "b@x.com"]);
+  });
+
+  it("normalizes tenant keys so one Google account never splits in two", async () => {
+    await saveState((cur) => ({ ...cur, commissionPct: 55 }), "User@Example.com");
+    expect((await loadState("user@example.com")).commissionPct).toBe(55);
   });
 });

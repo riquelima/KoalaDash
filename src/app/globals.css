@@ -962,6 +962,75 @@ h2,
   display: none;
 }
 
+/* Empty state shown when Gmail is connected but no Booking Koala data exists. */
+@keyframes kd-nodata-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes kd-nodata-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.55;
+  }
+  80% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes kd-nodata-radar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kd-nodata-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.kd-nodata-card {
+  animation: kd-nodata-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kd-nodata-ring {
+  animation: kd-nodata-ring 2.4s ease-out infinite;
+}
+
+.kd-nodata-scan {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 295deg,
+    rgba(232, 163, 61, 0.38) 340deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 55%);
+  mask: radial-gradient(circle, transparent 54%, #000 55%);
+  animation: kd-nodata-radar 3.2s linear infinite;
+}
+
+.kd-nodata-float {
+  animation: kd-nodata-float 3s ease-in-out infinite;
+}
+
 /* Font Awesome: base defaults inside the base layer so Tailwind size
    utilities (w-4, h-5, …) always win. */
 @layer base {
