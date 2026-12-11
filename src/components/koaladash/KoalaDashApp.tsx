@@ -94,6 +94,7 @@ interface KoalaDashAppProps {
 }
 
 const DISMISSED_ALERTS_KEY = "kd_dismissed_alerts";
+const GMAIL_CARD_DISMISSED_KEY = "kd_gmail_card_dismissed";
 
 function readDismissedAlerts(): Record<string, 1> {
   if (typeof window === "undefined") return {};
@@ -134,6 +135,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [splashActive, setSplashActive] = useState(false);
   const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
+  const [gmailCardDismissed, setGmailCardDismissed] = useState(false);
   const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, 1>>({});
   const [liveToasts, setLiveToasts] = useState<LiveToastItem[]>([]);
   const [pullDistance, setPullDistance] = useState(0);
@@ -554,6 +556,33 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
 
   useEffect(() => {
     setDismissedAlerts(readDismissedAlerts());
+    try {
+      setGmailCardDismissed(
+        window.localStorage.getItem(GMAIL_CARD_DISMISSED_KEY) === "1",
+      );
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  // A new connection starts fresh: if Gmail is connected, forget an old dismissal.
+  useEffect(() => {
+    if (!data?.gmailConnected) return;
+    try {
+      window.localStorage.removeItem(GMAIL_CARD_DISMISSED_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    setGmailCardDismissed(false);
+  }, [data?.gmailConnected]);
+
+  const dismissGmailCard = useCallback(() => {
+    setGmailCardDismissed(true);
+    try {
+      window.localStorage.setItem(GMAIL_CARD_DISMISSED_KEY, "1");
+    } catch {
+      /* storage unavailable */
+    }
   }, []);
 
   const { alertBadgeCount, payBadgeCount } = useMemo(() => {
@@ -1007,9 +1036,17 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
               </div>
             ) : null}
 
-            {!loading && session.role === "admin" && !gmailConnected ? (
-              <div className="kd-glass-card p-5 space-y-3">
-                <div className="flex items-start gap-3">
+            {!loading && session.role === "admin" && !gmailConnected && !gmailCardDismissed ? (
+              <div className="kd-glass-card p-5 space-y-3 relative">
+                <button
+                  type="button"
+                  onClick={dismissGmailCard}
+                  aria-label={t("Dispensar aviso do Gmail")}
+                  className="absolute top-1.5 right-1.5 w-10 h-10 rounded-full flex items-center justify-center text-[var(--kd-muted)] hover:text-[var(--kd-ink)] kd-press"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <div className="flex items-start gap-3 pr-8">
                   <BrandMarkIcon className="w-10 h-10 rounded-xl flex-none" />
                   <div>
                     <h2 className="kd-headline text-[var(--kd-ink)]">

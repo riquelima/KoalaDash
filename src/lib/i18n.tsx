@@ -397,6 +397,7 @@ const en: Record<string, string> = {
   "Bloquear": "Lock",
   "Ver contas, dias de teste e bloqueios":
     "See accounts, trial days and locks",
+  "Dispensar aviso do Gmail": "Dismiss Gmail notice",
 };
 const es: Record<string, string> = {
   // Login
@@ -773,6 +774,7 @@ const es: Record<string, string> = {
   "Bloquear": "Bloquear",
   "Ver contas, dias de teste e bloqueios":
     "Ver cuentas, días de prueba y bloqueos",
+  "Dispensar aviso do Gmail": "Descartar aviso de Gmail",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {
