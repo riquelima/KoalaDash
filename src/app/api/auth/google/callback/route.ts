@@ -13,6 +13,8 @@ import {
 } from "@/lib/server/gmail-sync";
 import { getRequestOrigin, isHttpsRequest } from "@/lib/server/origin";
 import { loadOrCreateAccount } from "@/lib/server/access";
+import { dispatchPushNotifications } from "@/lib/server/push";
+import { emitRealtimeEvent } from "@/lib/server/realtime";
 import { DEFAULT_TENANT, loadAccount, normalizeTenant, recordAuthEvent, saveAccount } from "@/lib/server/store";
 
 function isLegacyAdmin(email: string): boolean {
@@ -94,6 +96,22 @@ export async function GET(request: Request) {
         provider: "google",
         userAgent: request.headers.get("user-agent") || undefined,
       }).catch(() => undefined);
+
+      // A brand new workspace is worth an instant ping for the owner.
+      if (!existing) {
+        const signupNotice = {
+          title: "New KoalaDash account",
+          body: `${email} just created an account.`,
+          url: "/?tab=admin",
+          tag: `kd-signup-${tenant}`,
+        };
+        emitRealtimeEvent(DEFAULT_TENANT, "alert", signupNotice.title);
+        await dispatchPushNotifications(
+          [signupNotice],
+          DEFAULT_TENANT,
+        ).catch(() => undefined);
+      }
+
       await setSessionCookie(
         { email: tenant, role: "admin", tenant, provider: "google" },
         { isHttps: isHttpsRequest(request) },
