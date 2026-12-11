@@ -398,6 +398,13 @@ const en: Record<string, string> = {
   "Ver contas, dias de teste e bloqueios":
     "See accounts, trial days and locks",
   "Dispensar aviso do Gmail": "Dismiss Gmail notice",
+  // Platform-wide broadcast
+  "Esta conta": "This account",
+  "Todas as contas": "All accounts",
+  "Destino do aviso": "Notice destination",
+  "Todas as contas conectadas": "All connected accounts",
+  "Aviso enviado para {n} aparelho(s) em {tenants} conta(s).":
+    "Notice sent to {n} device(s) across {tenants} account(s).",
 };
 const es: Record<string, string> = {
   // Login
@@ -775,6 +782,13 @@ const es: Record<string, string> = {
   "Ver contas, dias de teste e bloqueios":
     "Ver cuentas, días de prueba y bloqueos",
   "Dispensar aviso do Gmail": "Descartar aviso de Gmail",
+  // Platform-wide broadcast
+  "Esta conta": "Esta cuenta",
+  "Todas as contas": "Todas las cuentas",
+  "Destino do aviso": "Destino del aviso",
+  "Todas as contas conectadas": "Todas las cuentas conectadas",
+  "Aviso enviado para {n} aparelho(s) em {tenants} conta(s).":
+    "Aviso enviado a {n} dispositivo(s) en {tenants} cuenta(s).",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {

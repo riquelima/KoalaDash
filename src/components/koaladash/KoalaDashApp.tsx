@@ -787,9 +787,11 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     title: string;
     message: string;
     audience: "team" | "all";
+    scope?: "tenant" | "platform";
   }): Promise<{
     sent: number;
     totalTargets: number;
+    tenants?: number;
     whatsapp?: { configured: boolean; ok: boolean; error?: string };
   }> {
     const res = await fetch("/api/push/broadcast", {
@@ -802,6 +804,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
       error?: string;
       sent?: number;
       totalTargets?: number;
+      tenants?: number;
       whatsapp?: { configured: boolean; ok: boolean; error?: string };
     };
     if (!res.ok || !json.ok) {
@@ -811,6 +814,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     return {
       sent: json.sent || 0,
       totalTargets: json.totalTargets || 0,
+      tenants: json.tenants,
       whatsapp: json.whatsapp,
     };
   }
@@ -1120,6 +1124,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
                           paidManual={data.paidManual}
                           nowMs={nowMs}
                           isAdmin={isAdmin}
+                          canBroadcastPlatform={isPlatformAdmin}
                           onSendBroadcast={handleSendBroadcast}
                         />
                       ) : null}

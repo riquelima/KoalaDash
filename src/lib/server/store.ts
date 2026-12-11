@@ -41,9 +41,10 @@ interface LocalDiskPayload {
 }
 
 const DATA_DIR =
-  process.env.VERCEL === "1"
+  process.env.KOALADASH_DATA_DIR?.trim() ||
+  (process.env.VERCEL === "1"
     ? path.join("/tmp", "koaladash-data")
-    : path.join(process.cwd(), ".data");
+    : path.join(process.cwd(), ".data"));
 const DATA_FILE = path.join(DATA_DIR, "koaladash.json");
 
 export function createInitialState(): KoalaDashPersistedState {
@@ -291,6 +292,20 @@ export async function saveState(
     }
     return finalState;
   });
+}
+
+/** Every workspace that has state, connected or not. */
+export async function listTenants(): Promise<string[]> {
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<{ id: string }>>(
+      supa,
+      "kd_state?select=id",
+    );
+    return (rows || []).map((r) => String(r.id));
+  }
+  const disk = await readDisk();
+  return Object.keys(disk.states);
 }
 
 /** Tenants that have a Gmail connection, used by the cron sync. */

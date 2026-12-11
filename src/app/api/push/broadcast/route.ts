@@ -2,11 +2,11 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { withAnnouncementIcon } from "@/lib/koaladash/notification-copy";
 import type { ParsedMessage } from "@/lib/koaladash/types";
-import { getServerSession } from "@/lib/server/auth";
 import { tenantLockResponse } from "@/lib/server/access";
+import { getServerSession } from "@/lib/server/auth";
 import { dispatchPushNotifications } from "@/lib/server/push";
 import { emitRealtimeEvent } from "@/lib/server/realtime";
-import { saveState } from "@/lib/server/store";
+import { DEFAULT_TENANT, listTenants, saveState } from "@/lib/server/store";
 import { sendWhatsAppGroupMessage } from "@/lib/server/uazapi";
 
 export async function POST(request: Request) {
@@ -24,13 +24,25 @@ export async function POST(request: Request) {
   const blocked = await tenantLockResponse(session);
   if (blocked) return blocked;
 
+  const tenant = session.tenant || DEFAULT_TENANT;
+
   try {
-    const tenant = session.tenant || "default";
     const body = (await request.json()) as {
       title?: string;
       message?: string;
       audience?: "team" | "all";
+      scope?: "tenant" | "platform";
     };
+
+    const scope = body.scope === "platform" ? "platform" : "tenant";
+    const isPlatformAdmin =
+      session.role === "admin" && tenant === DEFAULT_TENANT;
+    if (scope === "platform" && !isPlatformAdmin) {
+      return NextResponse.json(
+        { error: "Apenas o administrador principal pode avisar todas as contas." },
+        { status: 403 },
+      );
+    }
 
     const message = String(body.message || "").trim().slice(0, 300);
     if (!message) {
@@ -57,25 +69,74 @@ export async function POST(request: Request) {
       who: session.email,
     };
 
-    await saveState((cur) => ({
-      ...cur,
-      messages: {
-        ...cur.messages,
-        [noticeId]: noticeMsg,
-      },
-    }), tenant);
+    if (scope === "platform") {
+      const tenants = Array.from(
+        new Set([DEFAULT_TENANT, ...(await listTenants())]),
+      );
+      await Promise.all(
+        tenants.map(async (target) => {
+          await saveState(
+            (cur) => ({
+              ...cur,
+              messages: { ...cur.messages, [noticeId]: noticeMsg },
+            }),
+            target,
+          );
+          emitRealtimeEvent(target, "alert", title);
+        }),
+      );
 
-    emitRealtimeEvent(tenant, "alert", title);
-
-    const [pushRes, whatsappRes] = await Promise.all([
-      dispatchPushNotifications([
+      // No tenant filter: every subscribed device of every account.
+      const pushRes = await dispatchPushNotifications([
         {
           title: pushTitle,
           body: message,
           url: "/?tab=alertas",
           tag: noticeId,
         },
-      ], tenant),
+      ]);
+
+      console.info("[push/broadcast] platform dispatched", {
+        id: noticeId,
+        tenants: tenants.length,
+        pushSent: pushRes.sent,
+        pushFailed: pushRes.failed,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        id: noticeId,
+        scope,
+        tenants: tenants.length,
+        ...pushRes,
+      });
+    }
+
+    await saveState(
+      (cur) => ({
+        ...cur,
+        messages: {
+          ...cur.messages,
+          [noticeId]: noticeMsg,
+        },
+      }),
+      tenant,
+    );
+
+    emitRealtimeEvent(tenant, "alert", title);
+
+    const [pushRes, whatsappRes] = await Promise.all([
+      dispatchPushNotifications(
+        [
+          {
+            title: pushTitle,
+            body: message,
+            url: "/?tab=alertas",
+            tag: noticeId,
+          },
+        ],
+        tenant,
+      ),
       sendWhatsAppGroupMessage({ title, message }),
     ]);
 
@@ -93,6 +154,7 @@ export async function POST(request: Request) {
       ok: true,
       id: noticeId,
       audience,
+      scope,
       ...pushRes,
       whatsapp: whatsappRes,
     });

@@ -36,13 +36,16 @@ interface AlertsAndPaymentsViewProps {
   paidManual: Record<string, ManualPaymentEntry>;
   nowMs: number;
   isAdmin?: boolean;
+  canBroadcastPlatform?: boolean;
   onSendBroadcast?: (payload: {
     title: string;
     message: string;
     audience: "team" | "all";
+    scope?: "tenant" | "platform";
   }) => Promise<{
     sent: number;
     totalTargets: number;
+    tenants?: number;
     whatsapp?: { configured: boolean; ok: boolean; error?: string };
   }>;
 }
@@ -266,11 +269,15 @@ export function AlertsAndPaymentsView({
   paidManual,
   nowMs,
   isAdmin = false,
+  canBroadcastPlatform = false,
   onSendBroadcast,
 }: AlertsAndPaymentsViewProps) {
   const { t } = useI18n();
   const [group, setGroup] = useState<AlertGroup>("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [broadcastScope, setBroadcastScope] = useState<"tenant" | "platform">(
+    "tenant",
+  );
   const [noticeMessage, setNoticeMessage] = useState("");
   const [noticeSending, setNoticeSending] = useState(false);
   const [noticeFeedback, setNoticeFeedback] = useState<string | null>(null);
@@ -340,19 +347,34 @@ export function AlertsAndPaymentsView({
     setNoticeFeedback(null);
     setNoticeError(false);
     try {
-      const res = await onSendBroadcast({ title: "", message, audience: "all" });
+      const res = await onSendBroadcast({
+        title: "",
+        message,
+        audience: "all",
+        scope: broadcastScope,
+      });
       setNoticeMessage("");
-      const waText = res.whatsapp?.ok
-        ? t(" e no grupo do WhatsApp")
-        : res.whatsapp?.configured
-          ? t(" (WhatsApp falhou)")
-          : "";
-      setNoticeFeedback(
-        res.sent > 0
-          ? t("Aviso enviado para {n} aparelho(s){wa}.", { n: res.sent, wa: waText })
-          : t("Aviso publicado nos Alertas{wa}.", { wa: waText }),
-      );
-      setNoticeError(Boolean(res.whatsapp && !res.whatsapp.ok));
+      if (broadcastScope === "platform") {
+        setNoticeFeedback(
+          t("Aviso enviado para {n} aparelho(s) em {tenants} conta(s).", {
+            n: res.sent,
+            tenants: res.tenants || 0,
+          }),
+        );
+        setNoticeError(false);
+      } else {
+        const waText = res.whatsapp?.ok
+          ? t(" e no grupo do WhatsApp")
+          : res.whatsapp?.configured
+            ? t(" (WhatsApp falhou)")
+            : "";
+        setNoticeFeedback(
+          res.sent > 0
+            ? t("Aviso enviado para {n} aparelho(s){wa}.", { n: res.sent, wa: waText })
+            : t("Aviso publicado nos Alertas{wa}.", { wa: waText }),
+        );
+        setNoticeError(Boolean(res.whatsapp && !res.whatsapp.ok));
+      }
     } catch (err) {
       setNoticeError(true);
       setNoticeFeedback(
@@ -376,6 +398,18 @@ export function AlertsAndPaymentsView({
             <h2 className="kd-headline text-[var(--kd-ink)]">{t("Enviar Aviso / Push")}</h2>
             <Megaphone className="w-5 h-5 text-[var(--kd-bright)]" aria-hidden="true" />
           </div>
+          {canBroadcastPlatform ? (
+            <Segmented
+              options={[
+                { id: "tenant" as const, label: t("Esta conta") },
+                { id: "platform" as const, label: t("Todas as contas") },
+              ]}
+              value={broadcastScope}
+              onChange={setBroadcastScope}
+              ariaLabel={t("Destino do aviso")}
+              className="grid-cols-2"
+            />
+          ) : null}
           <input
             type="text"
             maxLength={300}
@@ -389,7 +423,9 @@ export function AlertsAndPaymentsView({
           />
           <div className="flex items-center justify-between gap-2">
             <span className="kd-body-sm text-[var(--kd-muted)]">
-              {t("App + grupo do WhatsApp")}
+              {broadcastScope === "platform"
+                ? t("Todas as contas conectadas")
+                : t("App + grupo do WhatsApp")}
             </span>
             <button
               type="button"
