@@ -319,3 +319,13 @@ export interface AuthEvent {
   userAgent?: string;
 }
 
+/** One in-app interaction (tab opened or link clicked). */
+export interface UsageEvent {
+  id: string;
+  tenant: string;
+  email: string;
+  type: "tab" | "link";
+  target: string;
+  at: number;
+}
+

@@ -7,6 +7,7 @@ import type {
   ManagedUser,
   KoalaDashPersistedState,
   PushSubscriptionRecord,
+  UsageEvent,
 } from "@/lib/koaladash/types";
 import { emitRealtimeEvent } from "./realtime";
 
@@ -40,6 +41,7 @@ interface LocalDiskPayload {
   users?: Record<string, ManagedUser>;
   accounts?: Record<string, AccountRecord>;
   authEvents?: AuthEvent[];
+  usageEvents?: UsageEvent[];
 }
 
 const DATA_DIR =
@@ -141,6 +143,7 @@ async function readDisk(): Promise<LocalDiskPayload> {
       users: parsed.users || {},
       accounts: parsed.accounts || {},
       authEvents: parsed.authEvents || [],
+      usageEvents: parsed.usageEvents || [],
     };
   } catch {
     return {
@@ -150,6 +153,7 @@ async function readDisk(): Promise<LocalDiskPayload> {
       users: {},
       accounts: {},
       authEvents: [],
+      usageEvents: [],
     };
   }
 }
@@ -745,6 +749,70 @@ export async function listAuthEvents(limit = 100): Promise<AuthEvent[]> {
 
   const disk = await readDisk();
   return [...(disk.authEvents || [])]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, capped);
+}
+
+const MAX_USAGE_EVENTS = 5000;
+
+export async function recordUsageEvent(input: {
+  tenant?: string;
+  email: string;
+  type: UsageEvent["type"];
+  target: string;
+}): Promise<void> {
+  const event: UsageEvent = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    tenant: normalizeTenant(input.tenant),
+    email: String(input.email || "").toLowerCase(),
+    type: input.type,
+    target: String(input.target || "").slice(0, 140),
+    at: Date.now(),
+  };
+
+  return enqueueLocked(async () => {
+    const supa = getSupabaseConfig();
+    if (supa) {
+      await supabaseFetch(supa, "kd_usage_events", {
+        method: "POST",
+        body: JSON.stringify({
+          id: event.id,
+          tenant: event.tenant,
+          email: event.email,
+          type: event.type,
+          target: event.target,
+          at: new Date(event.at).toISOString(),
+        }),
+      });
+      return;
+    }
+
+    const disk = await readDisk();
+    const events = [...(disk.usageEvents || []), event].slice(-MAX_USAGE_EVENTS);
+    await writeDisk({ ...disk, usageEvents: events });
+  });
+}
+
+export async function listUsageEvents(limit = 2000): Promise<UsageEvent[]> {
+  const capped = Math.max(1, Math.min(limit, MAX_USAGE_EVENTS));
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      supa,
+      `kd_usage_events?select=*&order=at.desc&limit=${capped}`,
+    );
+    return (rows || []).map((r) => ({
+      id: String(r.id),
+      tenant: String(r.tenant || DEFAULT_TENANT),
+      email: String(r.email || ""),
+      type: r.type === "link" ? "link" : "tab",
+      target: String(r.target || ""),
+      at: r.at ? Date.parse(String(r.at)) : Date.now(),
+    }));
+  }
+
+  const disk = await readDisk();
+  return [...(disk.usageEvents || [])]
     .sort((a, b) => b.at - a.at)
     .slice(0, capped);
 }

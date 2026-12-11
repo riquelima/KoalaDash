@@ -30,6 +30,13 @@ interface AdminDashboardViewProps {
   onBack?: () => void;
 }
 
+interface UsageSummary {
+  total: number;
+  uniqueUsers: number;
+  tabs: Array<{ target: string; count: number; users: number }>;
+  links: Array<{ target: string; count: number; users: number }>;
+}
+
 const DAY_MS = 86_400_000;
 
 function AccountAvatar({ account }: { account: AccountRow }) {
@@ -64,6 +71,7 @@ export function AdminDashboardView({ onBack }: AdminDashboardViewProps) {
   const { t, lang } = useI18n();
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [events, setEvents] = useState<AuthEvent[]>([]);
+  const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,15 +93,18 @@ export function AdminDashboardView({ onBack }: AdminDashboardViewProps) {
     setLoading(true);
     setError(null);
     try {
-      const [accountsRes, eventsRes] = await Promise.all([
+      const [accountsRes, eventsRes, usageRes] = await Promise.all([
         fetch("/api/admin/accounts", { cache: "no-store" }),
         fetch("/api/admin/auth-events?limit=100", { cache: "no-store" }),
+        fetch("/api/admin/usage?days=7", { cache: "no-store" }),
       ]);
-      if (!accountsRes.ok || !eventsRes.ok) throw new Error("load_failed");
+      if (!accountsRes.ok || !eventsRes.ok || !usageRes.ok) throw new Error("load_failed");
       const accountsJson = (await accountsRes.json()) as { accounts?: AccountRow[] };
       const eventsJson = (await eventsRes.json()) as { events?: AuthEvent[] };
+      const usageJson = (await usageRes.json()) as UsageSummary;
       setAccounts(accountsJson.accounts || []);
       setEvents(eventsJson.events || []);
+      setUsage(usageJson);
     } catch {
       setError(t("Não foi possível carregar as contas."));
     } finally {
@@ -205,6 +216,17 @@ export function AdminDashboardView({ onBack }: AdminDashboardViewProps) {
       setSending(false);
     }
   }
+
+  const tabLabel = (id: string) =>
+    id === "agenda"
+      ? t("Agenda")
+      : id === "alertas"
+        ? t("Alertas")
+        : id === "pag"
+          ? t("Caixa")
+          : id === "admin"
+            ? t("Admin")
+            : id;
 
   const eventLabel = (event: AuthEvent) =>
     event.type === "logout"
@@ -330,6 +352,69 @@ export function AdminDashboardView({ onBack }: AdminDashboardViewProps) {
             {broadcastFeedback}
           </p>
         ) : null}
+      </section>
+
+      {/* Link and tab usage */}
+      <section className="kd-card p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="kd-title">{t("Cliques nos últimos 7 dias")}</h2>
+          <span className="kd-label text-[var(--kd-muted)] tabular-nums">
+            {t("{n} eventos · {users} usuários", {
+              n: usage?.total ?? 0,
+              users: usage?.uniqueUsers ?? 0,
+            })}
+          </span>
+        </div>
+
+        <div>
+          <h3 className="kd-label uppercase tracking-wider text-[var(--kd-muted)] mb-1.5">
+            {t("Links clicados")}
+          </h3>
+          {!usage?.links.length ? (
+            <p className="kd-body-sm text-[var(--kd-muted)]">
+              {t("Nenhum clique registrado ainda.")}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {usage.links.map((row) => (
+                <div key={row.target} className="flex items-center justify-between gap-2">
+                  <span className="kd-body-sm truncate min-w-0">{row.target}</span>
+                  <span className="kd-label text-[var(--kd-muted)] tabular-nums whitespace-nowrap flex-none">
+                    {t("{n} cliques · {users} usuários", {
+                      n: row.count,
+                      users: row.users,
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="pt-2 border-t border-[var(--kd-border)]/60">
+          <h3 className="kd-label uppercase tracking-wider text-[var(--kd-muted)] mb-1.5">
+            {t("Aberturas por aba")}
+          </h3>
+          {!usage?.tabs.length ? (
+            <p className="kd-body-sm text-[var(--kd-muted)]">
+              {t("Nenhum clique registrado ainda.")}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {usage.tabs.map((row) => (
+                <div key={row.target} className="flex items-center justify-between gap-2">
+                  <span className="kd-body-sm truncate min-w-0">{tabLabel(row.target)}</span>
+                  <span className="kd-label text-[var(--kd-muted)] tabular-nums whitespace-nowrap flex-none">
+                    {t("{n} cliques · {users} usuários", {
+                      n: row.count,
+                      users: row.users,
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Recent activity */}

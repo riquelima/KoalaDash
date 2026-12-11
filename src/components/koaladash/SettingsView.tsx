@@ -32,6 +32,7 @@ interface SettingsViewProps {
   gmailConnected: boolean;
   gmailEmail: string | null;
   lastSyncAt: number | null;
+  canConnectGmail?: boolean;
   pushCaps: PushClientCapabilities;
   recurring: RecurringRule[];
   onEnablePush: (forceNew?: boolean) => Promise<{ ok: boolean; error?: string }>;
@@ -62,6 +63,7 @@ export function SettingsView({
   gmailConnected,
   gmailEmail,
   lastSyncAt,
+  canConnectGmail = true,
   pushCaps,
   recurring,
   onEnablePush,
@@ -385,7 +387,7 @@ export function SettingsView({
       </header>
 
       {/* Admin & Google */}
-      {isAdmin ? (
+      {isAdmin && canConnectGmail ? (
         <section className="kd-card p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -468,7 +470,7 @@ export function SettingsView({
             </div>
           ) : null}
         </section>
-      ) : (
+      ) : !isAdmin ? (
         <GlassHero>
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -483,7 +485,7 @@ export function SettingsView({
             {t("Sua conta vê a agenda e os alertas. O financeiro completo e a conexão Google ficam com o administrador.")}
           </p>
         </GlassHero>
-      )}
+      ) : null}
 
       {/* Grouped rows */}
       <section className="kd-card kd-divide overflow-hidden">

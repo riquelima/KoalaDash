@@ -436,6 +436,13 @@ const en: Record<string, string> = {
   "criou conta": "created account",
   "via Google": "via Google",
   "via senha": "via password",
+  // Clicks and tab usage
+  "Cliques nos últimos 7 dias": "Clicks in the last 7 days",
+  "{n} eventos · {users} usuários": "{n} events · {users} users",
+  "Links clicados": "Clicked links",
+  "Aberturas por aba": "Tab opens",
+  "Nenhum clique registrado ainda.": "No clicks recorded yet.",
+  "{n} cliques · {users} usuários": "{n} clicks · {users} users",
 };
 const es: Record<string, string> = {
   // Login
@@ -851,6 +858,13 @@ const es: Record<string, string> = {
   "criou conta": "creó cuenta",
   "via Google": "vía Google",
   "via senha": "vía contraseña",
+  // Clicks and tab usage
+  "Cliques nos últimos 7 dias": "Clics en los últimos 7 días",
+  "{n} eventos · {users} usuários": "{n} eventos · {users} usuarios",
+  "Links clicados": "Enlaces clicados",
+  "Aberturas por aba": "Aperturas por pestaña",
+  "Nenhum clique registrado ainda.": "Ningún clic registrado todavía.",
+  "{n} cliques · {users} usuários": "{n} clics · {users} usuarios",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {

@@ -24,6 +24,7 @@ import {
   type PushClientCapabilities,
 } from "@/lib/client/push-client";
 import { playNavClickSound, primeNavAudio } from "@/lib/client/ui-sound";
+import { trackUsage } from "@/lib/client/usage";
 import { useSwipeBack } from "@/lib/client/use-swipe-back";
 import { notificationCopyForAlert } from "@/lib/koaladash/notification-copy";
 import {
@@ -390,9 +391,31 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
       setTab(id);
       setScreen("tabs");
       mainScrollRef.current?.scrollTo({ top: 0 });
+      trackUsage("tab", id);
     },
     [pushView, tab],
   );
+
+  // Usage analytics: count every link the user taps.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const anchor = (event.target as HTMLElement | null)?.closest?.(
+        "a[href]",
+      ) as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const href = anchor.getAttribute("href") || "";
+      if (!href || href.startsWith("#")) return;
+      let target = href;
+      try {
+        target = href.startsWith("http") ? new URL(href).host : href.split("?")[0];
+      } catch {
+        /* keep the raw href */
+      }
+      trackUsage("link", target);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
 
   // Boot + handle OAuth callback & notification deep-links (`?tab=...`, `?gmail=connected`)
   useEffect(() => {
@@ -873,15 +896,17 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     isAdmin && (data?.user.tenant || "default") === "default";
   const allBookings = data ? Object.values(data.O) : [];
   const gmailConnected = Boolean(data?.gmailConnected);
-  const headerStatus = !isAdmin
-    ? t("Ao vivo")
-    : syncing
-      ? t("Sincronizando Gmail…")
-      : data?.lastSyncStatus === "error"
-        ? t("Falha ao sincronizar")
-        : gmailConnected
-          ? t("Ao vivo")
-          : t("Gmail pendente");
+  const headerStatus = isPlatformAdmin
+    ? t("Painel do proprietário")
+    : !isAdmin
+      ? t("Ao vivo")
+      : syncing
+        ? t("Sincronizando Gmail…")
+        : data?.lastSyncStatus === "error"
+          ? t("Falha ao sincronizar")
+          : gmailConnected
+            ? t("Ao vivo")
+            : t("Gmail pendente");
 
   const tabLabels: Record<TabId, string> = {
     agenda: t("Agenda"),
@@ -1053,7 +1078,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
               </div>
             ) : null}
 
-            {!loading && session.role === "admin" && !gmailConnected && !gmailCardDismissed ? (
+            {!loading && session.role === "admin" && !isPlatformAdmin && !gmailConnected && !gmailCardDismissed ? (
               <div className="kd-glass-card p-5 space-y-3 relative">
                 <button
                   type="button"
@@ -1173,6 +1198,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
                       gmailConnected={gmailConnected}
                       gmailEmail={data.gmailEmail}
                       lastSyncAt={data.lastSyncAt}
+                      canConnectGmail={!isPlatformAdmin}
                       pushCaps={pushCaps}
                       recurring={data.recurring}
                       onEnablePush={handleEnablePush}
