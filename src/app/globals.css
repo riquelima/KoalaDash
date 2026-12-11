@@ -847,6 +847,16 @@ h2,
   box-shadow: 0 0 0 3px rgba(232, 163, 61, 0.18);
 }
 
+/* Inputs with a leading icon (and an optional trailing action) need room
+   for it: .kd-input's own padding wins over layered Tailwind utilities. */
+.kd-input.kd-input-icon {
+  padding-left: 2.75rem;
+}
+
+.kd-input.kd-input-icon-right {
+  padding-right: 2.75rem;
+}
+
 .kd-icon-btn {
   width: 40px;
   height: 40px;

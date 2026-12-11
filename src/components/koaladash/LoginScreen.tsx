@@ -139,7 +139,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={t("seu@email.com")}
-                      className="kd-input pl-10"
+                      className="kd-input kd-input-icon"
                     />
                   </div>
                 </label>
@@ -162,7 +162,7 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={t("Digite sua senha")}
-                      className="kd-input pl-10 pr-12"
+                      className="kd-input kd-input-icon kd-input-icon-right"
                     />
                     <button
                       type="button"
