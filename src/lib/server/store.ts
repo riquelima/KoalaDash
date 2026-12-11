@@ -3,6 +3,7 @@ import path from "node:path";
 import { DEFAULT_RECURRING_RULES } from "@/lib/koaladash/schedule-engine";
 import type {
   AccountRecord,
+  AuthEvent,
   ManagedUser,
   KoalaDashPersistedState,
   PushSubscriptionRecord,
@@ -38,6 +39,7 @@ interface LocalDiskPayload {
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
   users?: Record<string, ManagedUser>;
   accounts?: Record<string, AccountRecord>;
+  authEvents?: AuthEvent[];
 }
 
 const DATA_DIR =
@@ -138,6 +140,7 @@ async function readDisk(): Promise<LocalDiskPayload> {
       pushSubscriptions: parsed.pushSubscriptions || {},
       users: parsed.users || {},
       accounts: parsed.accounts || {},
+      authEvents: parsed.authEvents || [],
     };
   } catch {
     return {
@@ -146,6 +149,7 @@ async function readDisk(): Promise<LocalDiskPayload> {
       pushSubscriptions: {},
       users: {},
       accounts: {},
+      authEvents: [],
     };
   }
 }
@@ -671,4 +675,76 @@ export async function saveAccount(record: AccountRecord): Promise<void> {
       accounts: { ...(disk.accounts || {}), [tenant]: { ...record, tenant } },
     });
   });
+}
+
+const MAX_AUTH_EVENTS = 2000;
+
+export async function recordAuthEvent(input: {
+  email: string;
+  tenant?: string;
+  type: AuthEvent["type"];
+  provider?: AuthEvent["provider"];
+  userAgent?: string;
+}): Promise<void> {
+  const event: AuthEvent = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    email: String(input.email || "").toLowerCase(),
+    tenant: normalizeTenant(input.tenant ?? input.email),
+    type: input.type,
+    provider: input.provider ?? "password",
+    at: Date.now(),
+    userAgent: input.userAgent,
+  };
+
+  return enqueueLocked(async () => {
+    const supa = getSupabaseConfig();
+    if (supa) {
+      await supabaseFetch(supa, "kd_auth_events", {
+        method: "POST",
+        body: JSON.stringify({
+          id: event.id,
+          email: event.email,
+          tenant: event.tenant,
+          type: event.type,
+          provider: event.provider,
+          user_agent: event.userAgent || null,
+          at: new Date(event.at).toISOString(),
+        }),
+      });
+      return;
+    }
+
+    const disk = await readDisk();
+    const events = [...(disk.authEvents || []), event].slice(-MAX_AUTH_EVENTS);
+    await writeDisk({ ...disk, authEvents: events });
+  });
+}
+
+export async function listAuthEvents(limit = 100): Promise<AuthEvent[]> {
+  const capped = Math.max(1, Math.min(limit, 500));
+  const supa = getSupabaseConfig();
+  if (supa) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      supa,
+      `kd_auth_events?select=*&order=at.desc&limit=${capped}`,
+    );
+    return (rows || []).map((r) => ({
+      id: String(r.id),
+      email: String(r.email || ""),
+      tenant: String(r.tenant || DEFAULT_TENANT),
+      type: (r.type === "logout"
+        ? "logout"
+        : r.type === "signup"
+          ? "signup"
+          : "login") as AuthEvent["type"],
+      provider: r.provider === "google" ? "google" : "password",
+      at: r.at ? Date.parse(String(r.at)) : Date.now(),
+      userAgent: r.user_agent ? String(r.user_agent) : undefined,
+    }));
+  }
+
+  const disk = await readDisk();
+  return [...(disk.authEvents || [])]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, capped);
 }

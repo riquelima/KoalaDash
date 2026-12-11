@@ -421,6 +421,21 @@ const en: Record<string, string> = {
     "Write the notification for all users…",
   "Enviar para todos": "Send to everyone",
   "último acesso {date}": "last login {date}",
+  // Owner dashboard
+  "Painel do proprietário": "Owner dashboard",
+  "Estatísticas de uso do KoalaDash": "KoalaDash usage statistics",
+  "Atualizar": "Refresh",
+  "Logins hoje": "Logins today",
+  "Usuários hoje": "Users today",
+  "Logins nos últimos 7 dias": "Logins in the last 7 days",
+  "Nenhum login registrado ainda.": "No login recorded yet.",
+  "Atividade recente": "Recent activity",
+  "Nenhuma atividade registrada ainda.": "No activity recorded yet.",
+  "entrou": "signed in",
+  "saiu do app": "signed out",
+  "criou conta": "created account",
+  "via Google": "via Google",
+  "via senha": "via password",
 };
 const es: Record<string, string> = {
   // Login
@@ -821,6 +836,21 @@ const es: Record<string, string> = {
     "Escribe la notificación para todos los usuarios…",
   "Enviar para todos": "Enviar a todos",
   "último acesso {date}": "último acceso {date}",
+  // Owner dashboard
+  "Painel do proprietário": "Panel del propietario",
+  "Estatísticas de uso do KoalaDash": "Estadísticas de uso de KoalaDash",
+  "Atualizar": "Actualizar",
+  "Logins hoje": "Inicios de sesión hoy",
+  "Usuários hoje": "Usuarios hoy",
+  "Logins nos últimos 7 dias": "Inicios de sesión en los últimos 7 días",
+  "Nenhum login registrado ainda.": "Ningún inicio de sesión registrado todavía.",
+  "Atividade recente": "Actividad reciente",
+  "Nenhuma atividade registrada ainda.": "Ninguna actividad registrada todavía.",
+  "entrou": "entró",
+  "saiu do app": "salió de la app",
+  "criou conta": "creó cuenta",
+  "via Google": "vía Google",
+  "via senha": "vía contraseña",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {

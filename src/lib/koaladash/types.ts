@@ -308,3 +308,14 @@ export interface TrialStatus {
   blocked: boolean;
 }
 
+/** One authentication event, used by the owner's usage dashboard. */
+export interface AuthEvent {
+  id: string;
+  email: string;
+  tenant: string;
+  type: "login" | "logout" | "signup";
+  provider: "password" | "google";
+  at: number;
+  userAgent?: string;
+}
+

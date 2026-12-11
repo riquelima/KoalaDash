@@ -13,7 +13,7 @@ import {
 } from "@/lib/server/gmail-sync";
 import { getRequestOrigin, isHttpsRequest } from "@/lib/server/origin";
 import { loadOrCreateAccount } from "@/lib/server/access";
-import { DEFAULT_TENANT, loadAccount, normalizeTenant, saveAccount } from "@/lib/server/store";
+import { DEFAULT_TENANT, loadAccount, normalizeTenant, recordAuthEvent, saveAccount } from "@/lib/server/store";
 
 function isLegacyAdmin(email: string): boolean {
   const adminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -77,6 +77,7 @@ export async function GET(request: Request) {
         throw new Error("Não foi possível identificar a conta Google usada no login.");
       }
       const tenant = normalizeTenant(email);
+      const existing = await loadAccount(tenant);
       await connectGoogleAccount(record, tenant);
       const account = await loadOrCreateAccount(tenant);
       await saveAccount({
@@ -86,6 +87,13 @@ export async function GET(request: Request) {
         picture: record.picture || account.picture,
         lastLoginAt: Date.now(),
       });
+      await recordAuthEvent({
+        email,
+        tenant,
+        type: existing ? "login" : "signup",
+        provider: "google",
+        userAgent: request.headers.get("user-agent") || undefined,
+      }).catch(() => undefined);
       await setSessionCookie(
         { email: tenant, role: "admin", tenant, provider: "google" },
         { isHttps: isHttpsRequest(request) },

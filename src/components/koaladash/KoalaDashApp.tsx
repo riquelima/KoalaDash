@@ -53,7 +53,7 @@ import { NotificationPromptBanner } from "./NotificationPromptBanner";
 import { SplashLaunchScreen } from "./SplashLaunchScreen";
 import { TabErrorBoundary } from "./TabErrorBoundary";
 import { TrialLockScreen } from "./TrialLockScreen";
-import { AccountsAdminView } from "./AccountsAdminView";
+import { AdminDashboardView } from "./AdminDashboardView";
 import { useI18n } from "@/lib/i18n";
 
 type TabId = "agenda" | "alertas" | "pag" | "admin";
@@ -606,6 +606,16 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
     }
   }, [session?.role, tab]);
 
+  // The platform admin lands on the owner dashboard, not on the schedule.
+  const landedRef = useRef(false);
+  useEffect(() => {
+    if (landedRef.current || !data) return;
+    landedRef.current = true;
+    if (data.user.role === "admin" && (data.user.tenant || "default") === "default") {
+      setTab("admin");
+    }
+  }, [data]);
+
   // The Admin tab only exists for the platform administrator.
   const platformTenant = (data?.user.tenant || "default") === "default";
   useEffect(() => {
@@ -1150,7 +1160,7 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
                       ) : null}
 
                       {isPlatformAdmin && tab === "admin" ? (
-                        <AccountsAdminView />
+                        <AdminDashboardView />
                       ) : null}
 
                     </>
@@ -1186,14 +1196,11 @@ export function KoalaDashApp({ initialSession }: KoalaDashAppProps) {
             className="kd-bottom-nav relative flex-none z-40 w-full px-3 pt-1 pb-[max(10px,env(safe-area-inset-bottom))]"
           >
             <div
-              data-tabs={isPlatformAdmin ? "4" : isAdmin ? "3" : "2"}
-              className={`mx-auto max-w-[358px] grid ${isPlatformAdmin ? "grid-cols-4" : isAdmin ? "grid-cols-3" : "grid-cols-2"} gap-0.5 p-1.5 rounded-full border border-[#2a7159]/55 bg-[#103a2f]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
+              data-tabs={isPlatformAdmin ? "1" : isAdmin ? "3" : "2"}
+              className={`mx-auto max-w-[358px] grid ${isPlatformAdmin ? "grid-cols-1" : isAdmin ? "grid-cols-3" : "grid-cols-2"} gap-0.5 p-1.5 rounded-full border border-[#2a7159]/55 bg-[#103a2f]/85 backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,10,16,0.6),inset_0_1px_0_rgba(255,255,255,0.18)]`}
             >
               {(isPlatformAdmin
                 ? ([
-                    { id: "agenda", label: t("Agenda"), Icon: CalendarDays, badge: 0 },
-                    { id: "alertas", label: t("Alertas"), Icon: Bell, badge: alertBadgeCount },
-                    { id: "pag", label: t("Caixa"), Icon: Banknote, badge: payBadgeCount },
                     { id: "admin", label: t("Admin"), Icon: Users, badge: 0 },
                   ] as const)
                 : isAdmin

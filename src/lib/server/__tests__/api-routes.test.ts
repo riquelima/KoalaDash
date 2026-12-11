@@ -290,7 +290,9 @@ describe("KoalaDash API routes integration", () => {
     ).toBe(true);
 
     // Clean up local test file & verify logout clears session
-    await logoutPost();
+    await logoutPost(
+      new Request("http://localhost:3000/api/auth/logout", { method: "POST" }),
+    );
     const afterLogout = await liveGet(new Request("http://localhost:3000/api/live"));
     expect(afterLogout.status).toBe(401);
     await fs.rm(dataFile, { force: true });
