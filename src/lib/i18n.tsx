@@ -405,6 +405,8 @@ const en: Record<string, string> = {
   "Todas as contas conectadas": "All connected accounts",
   "Aviso enviado para {n} aparelho(s) em {tenants} conta(s).":
     "Notice sent to {n} device(s) across {tenants} account(s).",
+  "Entre como administrador para conectar o Gmail.":
+    "Sign in as an administrator to connect Gmail.",
 };
 const es: Record<string, string> = {
   // Login
@@ -789,6 +791,8 @@ const es: Record<string, string> = {
   "Todas as contas conectadas": "Todas las cuentas conectadas",
   "Aviso enviado para {n} aparelho(s) em {tenants} conta(s).":
     "Aviso enviado a {n} dispositivo(s) en {tenants} cuenta(s).",
+  "Entre como administrador para conectar o Gmail.":
+    "Entra como administrador para conectar Gmail.",
 };
 
 const MESSAGES: Record<Exclude<Language, "pt">, Record<string, string>> = {

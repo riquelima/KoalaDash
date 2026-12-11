@@ -57,7 +57,12 @@ No Google Cloud Console, adicione nas **URIs de redirecionamento autorizados** d
 OAuth Client:
 
 - `http://localhost:3050/api/auth/google/callback`
+- `http://localhost:3060/api/auth/google/callback` (porta usada no desenvolvimento local)
 - `https://<seu-dominio>.vercel.app/api/auth/google/callback`
+
+Se `GOOGLE_REDIRECT_URI` estiver definido no ambiente, ele precisa apontar para
+o mesmo domínio onde o app roda; caso contrário o Google responde
+`redirect_uri_mismatch`.
 
 ## Personalização (marca)
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Eye, EyeOff, Lock, Mail } from "./fa-icons";
 import { BrandMarkIcon, GoogleLogoIcon } from "./BrandLogo";
 import { useI18n } from "@/lib/i18n";
@@ -18,6 +18,21 @@ export function LoginScreen({ onSuccess, initialNotice }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialNotice || null);
+
+  // Surface OAuth failures instead of silently bouncing back to this screen.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const gmailError = params.get("gmail_error");
+    const authError = params.get("auth");
+    if (gmailError) {
+      setError(t("Erro na conexão Google: {error}", { error: gmailError }));
+    } else if (authError) {
+      setError(t("Entre como administrador para conectar o Gmail."));
+    }
+    if (gmailError || authError) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [t]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
