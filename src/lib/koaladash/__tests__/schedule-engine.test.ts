@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_RECURRING_RULES,
   buildSchedule,
   computeCleaningStatus,
   computeDailyPaymentTotals,
@@ -109,9 +108,13 @@ describe("schedule-engine", () => {
     expect(isBookingVisible(item, { [item.k]: -1 }, nowEpoch)).toBe(true);
   });
 
-  it("generates Naturalbody SPA recurring slots and removes placeholder once real reminder arrives", () => {
+  it("generates recurring slots and removes placeholder once real reminder arrives", () => {
     // Mon 12/07/2026 10:00 AM EST
     const nowMs = epochET("12/07/2026", 600);
+    const spaRules = [
+      { id: "spa-mon-9pm", cu: "Naturalbody SPA", wd: 1, st: 21 * 60, en: 22 * 60 },
+      { id: "spa-mon-10pm", cu: "Naturalbody SPA", wd: 1, st: 22 * 60, en: 23 * 60 },
+    ];
     const reminders: ParsedMessage[] = [
       {
         id: "m_spa_9pm",
@@ -136,7 +139,7 @@ describe("schedule-engine", () => {
       },
     ];
 
-    const state = buildSchedule(reminders, DEFAULT_RECURRING_RULES, nowMs);
+    const state = buildSchedule(reminders, spaRules, nowMs);
     const monBookings = Object.values(state.O).filter((o) => o.day === "12/07/2026");
 
     // 9:00 PM should be ONLY the real booking (#9901), not duplicated with rec placeholder

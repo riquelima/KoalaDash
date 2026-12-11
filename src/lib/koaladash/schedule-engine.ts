@@ -87,13 +87,7 @@ export const CRITICAL_ALERT_KINDS = new Set<MessageKind>([
 ]);
 
 /** Fixed weekly slots seeded per Anna's conversation for Naturalbody SPA. */
-export const DEFAULT_RECURRING_RULES: RecurringRule[] = [
-  { id: "spa-mon-9pm", cu: "Naturalbody SPA", wd: 1, st: 21 * 60, en: 22 * 60 },
-  { id: "spa-mon-10pm", cu: "Naturalbody SPA", wd: 1, st: 22 * 60, en: 23 * 60 },
-  { id: "spa-tue-9pm", cu: "Naturalbody SPA", wd: 2, st: 21 * 60, en: 22 * 60 },
-  { id: "spa-tue-10pm", cu: "Naturalbody SPA", wd: 2, st: 22 * 60, en: 23 * 60 },
-  { id: "spa-wed-9pm", cu: "Naturalbody SPA", wd: 3, st: 21 * 60, en: 22 * 60 },
-];
+export const DEFAULT_RECURRING_RULES: RecurringRule[] = [];
 
 export const normalizeName = (s: string | null | undefined): string =>
   String(s || "")
