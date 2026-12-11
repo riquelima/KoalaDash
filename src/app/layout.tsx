@@ -32,7 +32,11 @@ const SITE_DESCRIPTION =
 
 const siteUrl = (
   process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3060")
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3060")
 ).replace(/\/+$/, "");
 
 export const metadata: Metadata = {
@@ -50,9 +54,9 @@ export const metadata: Metadata = {
     locale: "en_US",
     images: [
       {
-        url: "/brand/og-image.png",
+        url: "/brand/koaladashprevia.png",
         width: 1200,
-        height: 630,
+        height: 557,
         alt: "KoalaDash",
       },
     ],
@@ -61,7 +65,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "KoalaDash",
     description: SITE_DESCRIPTION,
-    images: ["/brand/og-image.png"],
+    images: ["/brand/koaladashprevia.png"],
   },
   appleWebApp: {
     capable: true,
